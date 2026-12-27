@@ -12,6 +12,9 @@ import { walletsRouter } from './modules/wallets/wallets.routes.js';
 import { categoriesRouter, incomeSourcesRouter } from './modules/categories/categories.routes.js';
 import { chargesRouter } from './modules/charges/charges.routes.js';
 import { transactionsRouter } from './modules/transactions/transactions.routes.js';
+import { monthsRouter } from './modules/months/months.routes.js';
+import { budgetsRouter } from './modules/budgets/budgets.routes.js';
+import { profileRouter } from './modules/profile/profile.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -44,6 +47,9 @@ export function createApp(): Express {
   app.use('/api/income-sources', incomeSourcesRouter);
   app.use('/api/charges', chargesRouter);
   app.use('/api/transactions', transactionsRouter);
+  app.use('/api/months', monthsRouter);
+  app.use('/api/budgets', budgetsRouter);
+  app.use('/api/profile', profileRouter);
 
   app.use((_req, res) => {
     res.status(404).json({
