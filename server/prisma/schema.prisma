@@ -1,0 +1,350 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WalletType {
+  CASH
+  BANK
+  BKASH
+  NAGAD
+  ROCKET
+  OTHER
+}
+
+enum CategoryType {
+  EXPENSE
+  INCOME
+}
+
+enum ChargeProvider {
+  BKASH
+  NAGAD
+  ROCKET
+  BANK_ATM
+}
+
+enum ChargeMode {
+  PRIYO_AGENT
+  NORMAL_AGENT
+  PARTNER_ATM
+  APP
+  USSD_ISLAMIC
+  AGENT
+  DBBL_ATM
+  OWN_ATM
+  OTHER_BANK_ATM
+}
+
+enum MonthStatus {
+  OPEN
+  GRACE
+  LOCKED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum TransactionOrigin {
+  MANUAL
+  QUICK_SUGGESTION
+  AI_CONFIRMED
+  AUTO_CHARGE
+}
+
+enum OtpPurpose {
+  LOGIN
+  REGISTER
+  PASSWORD_RESET
+}
+
+enum DraftActionType {
+  CREATE_EXPENSE
+  CREATE_INCOME
+  CREATE_TRANSFER
+  EDIT_TX
+  DELETE_TX
+}
+
+enum DraftStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+model User {
+  id                     String   @id @default(cuid())
+  name                   String
+  email                  String   @unique
+  emailVerified          Boolean  @default(false)
+  image                  String?
+  hasCompletedOnboarding Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  sessions           Session[]
+  accounts           Account[]
+  otpChallenges      LoginOtpChallenge[]
+  wallets            Wallet[]
+  categories         Category[]
+  incomeSources      IncomeSource[]
+  chargeRules        ChargeRule[]
+  monthLedgers       MonthLedger[]
+  transactions       Transaction[]
+  monthlyBudgets     MonthlyBudget[]
+  aiActionDrafts     AiActionDraft[]
+  idempotencyRecords IdempotencyRecord[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String    @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model LoginOtpChallenge {
+  id                String     @id @default(cuid())
+  userId            String
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose           OtpPurpose
+  codeHash          String
+  attempts          Int        @default(0)
+  maxAttempts       Int        @default(5)
+  resendCount       Int        @default(0)
+  resendAvailableAt DateTime
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  createdAt         DateTime   @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("login_otp_challenges")
+}
+
+model Wallet {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  type         WalletType
+  balancePaisa BigInt     @default(0)
+  sortOrder    Int        @default(0)
+  isArchived   Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  primaryTransactions  Transaction[] @relation("PrimaryWallet")
+  incomingTransactions Transaction[] @relation("DestinationWallet")
+
+  @@index([userId, isArchived, sortOrder])
+  @@map("wallets")
+}
+
+model Category {
+  id                 String       @id @default(cuid())
+  userId             String
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name               String
+  type               CategoryType @default(EXPENSE)
+  icon               String
+  presetDescriptions String[]
+  isSystem           Boolean      @default(false)
+  isArchived         Boolean      @default(false)
+  sortOrder          Int          @default(0)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  transactions   Transaction[]
+  monthlyBudgets MonthlyBudget[]
+
+  @@unique([userId, type, name])
+  @@index([userId, isArchived, sortOrder])
+  @@map("categories")
+}
+
+model IncomeSource {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  isArchived Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  transactions Transaction[]
+
+  @@unique([userId, name])
+  @@map("income_sources")
+}
+
+model ChargeRule {
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          ChargeProvider
+  mode              ChargeMode
+  label             String
+  ratePpm           Int?
+  flatPaisa         Int?
+  tier2FlatPaisa    Int?
+  monthlyQuotaPaisa BigInt?
+  monthlyTier1Count Int?
+  isActive          Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@unique([userId, provider, mode])
+  @@map("charge_rules")
+}
+
+model MonthLedger {
+  id                     String      @id @default(cuid())
+  userId                 String
+  user                   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  yearMonth              String
+  status                 MonthStatus @default(OPEN)
+  openingBalancePaisa    BigInt      @default(0)
+  openingWalletSnapshots Json
+  closingBalancePaisa    BigInt?
+  closingWalletSnapshots Json?
+  graceEndsAt            DateTime
+  lockedAt               DateTime?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  transactions Transaction[]
+
+  @@unique([userId, yearMonth])
+  @@index([userId, status])
+  @@map("month_ledgers")
+}
+
+model Transaction {
+  id               String            @id @default(cuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monthLedgerId    String
+  monthLedger      MonthLedger       @relation(fields: [monthLedgerId], references: [id], onDelete: Restrict)
+  type             TransactionType
+  amountPaisa      BigInt
+  walletId         String
+  wallet           Wallet            @relation("PrimaryWallet", fields: [walletId], references: [id], onDelete: Restrict)
+  toWalletId       String?
+  toWallet         Wallet?           @relation("DestinationWallet", fields: [toWalletId], references: [id], onDelete: Restrict)
+  categoryId       String?
+  category         Category?         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  incomeSourceId   String?
+  incomeSource     IncomeSource?     @relation(fields: [incomeSourceId], references: [id], onDelete: Restrict)
+  description      String
+  linkedTransferId String?           @unique
+  chargeProvider   ChargeProvider?
+  chargeMode       ChargeMode?
+  createdVia       TransactionOrigin @default(MANUAL)
+  occurredAt       DateTime
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([userId, monthLedgerId, occurredAt(sort: Desc)])
+  @@index([userId, type, occurredAt(sort: Desc)])
+  @@index([userId, walletId])
+  @@map("transactions")
+}
+
+model MonthlyBudget {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  yearMonth  String
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  limitPaisa BigInt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, yearMonth, categoryId])
+  @@map("monthly_budgets")
+}
+
+model AiActionDraft {
+  id                  String          @id @default(cuid())
+  userId              String
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actionType          DraftActionType
+  targetTransactionId String?
+  payloadJson         Json
+  diffSummaryJson     Json
+  status              DraftStatus     @default(PENDING)
+  expiresAt           DateTime
+  createdAt           DateTime        @default(now())
+
+  @@index([userId, status, expiresAt])
+  @@map("ai_action_drafts")
+}
+
+model IdempotencyRecord {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key              String
+  endpoint         String
+  responseStatus   Int
+  responseBodyJson Json
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}

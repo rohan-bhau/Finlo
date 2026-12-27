@@ -1,0 +1,16 @@
+{
+  "name": "finlo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "server",
+    "mobile"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck -w @finlo/shared && npm run typecheck -w @finlo/server && npm run typecheck -w @finlo/mobile",
+    "test": "npm run test -w @finlo/shared && npm run test -w @finlo/server",
+    "dev:server": "npm run dev -w @finlo/server",
+    "dev:mobile": "npm run start -w @finlo/mobile"
+  }
+}

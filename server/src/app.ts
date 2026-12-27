@@ -1,0 +1,52 @@
+import express, { type Express } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { toNodeHandler } from 'better-auth/node';
+import { ERROR_CODES } from '@finlo/shared';
+import { env } from './config/env.js';
+import { auth } from './lib/auth.js';
+import { apiStandardLimiter } from './middleware/rateLimit.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+
+export function createApp(): Express {
+  const app = express();
+
+  app.set('trust proxy', 1);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGINS,
+      credentials: true,
+    })
+  );
+
+  // Better Auth social OAuth handler must receive raw stream before express.json
+  app.all('/api/better-auth/*', toNodeHandler(auth));
+
+  app.use(express.json({ limit: '100kb' }));
+  app.use('/api', apiStandardLimiter);
+
+  app.get('/health', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      data: { status: 'ok', timezone: env.APP_TIMEZONE },
+    });
+  });
+
+  app.use('/api/auth', authRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({
+      success: false,
+      error: {
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Route not found',
+      },
+    });
+  });
+
+  app.use(errorHandler);
+
+  return app;
+}
