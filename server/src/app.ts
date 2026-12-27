@@ -8,6 +8,10 @@ import { auth } from './lib/auth.js';
 import { apiStandardLimiter } from './middleware/rateLimit.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { walletsRouter } from './modules/wallets/wallets.routes.js';
+import { categoriesRouter, incomeSourcesRouter } from './modules/categories/categories.routes.js';
+import { chargesRouter } from './modules/charges/charges.routes.js';
+import { transactionsRouter } from './modules/transactions/transactions.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -30,11 +34,16 @@ export function createApp(): Express {
   app.get('/health', (_req, res) => {
     res.status(200).json({
       success: true,
-      data: { status: 'ok', timezone: env.APP_TIMEZONE },
+      data: { status: 'ok', timestampUtc: new Date().toISOString() },
     });
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/wallets', walletsRouter);
+  app.use('/api/categories', categoriesRouter);
+  app.use('/api/income-sources', incomeSourcesRouter);
+  app.use('/api/charges', chargesRouter);
+  app.use('/api/transactions', transactionsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

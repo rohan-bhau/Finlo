@@ -37,6 +37,7 @@ function toAuthUserDto(user: User): AuthUserDto {
     email: user.email,
     emailVerified: user.emailVerified,
     image: user.image,
+    timezone: user.timezone,
     hasCompletedOnboarding: user.hasCompletedOnboarding,
   };
 }

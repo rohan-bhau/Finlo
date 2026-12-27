@@ -75,6 +75,7 @@ export interface AuthUserDto {
   email: string;
   emailVerified: boolean;
   image: string | null;
+  timezone: string;
   hasCompletedOnboarding: boolean;
 }
 

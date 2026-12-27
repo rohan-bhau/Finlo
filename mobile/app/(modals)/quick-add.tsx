@@ -1,0 +1,575 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { X } from 'lucide-react-native';
+import {
+  calculateCashoutCharge,
+  formatBdtFromPaisa,
+  parseBdtToPaisa,
+  type ChargeMode,
+  type ChargeProvider,
+  type ChargeRuleDto,
+  type RepeatSuggestionDto,
+  type WalletType,
+} from '@finlo/shared';
+import { PrimaryButton } from '../../src/components/PrimaryButton';
+import {
+  useCreateExpenseMutation,
+  useCreateIncomeMutation,
+  useCreateTransferMutation,
+  useGetCategoriesQuery,
+  useGetChargeRulesQuery,
+  useGetIncomeSourcesQuery,
+  useGetMonthlyChargeUsageQuery,
+  useGetRepeatSuggestionsQuery,
+  useGetWalletsQuery,
+} from '../../src/store/ledgerApi';
+
+type EntryMode = 'expense' | 'income' | 'transfer';
+
+function mapWalletTypeToProvider(type: WalletType): ChargeProvider | null {
+  if (type === 'BKASH') return 'BKASH';
+  if (type === 'NAGAD') return 'NAGAD';
+  if (type === 'ROCKET') return 'ROCKET';
+  if (type === 'BANK') return 'BANK_ATM';
+  return null;
+}
+
+export default function QuickAddModal(): JSX.Element {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const initialMode: EntryMode =
+    params.mode === 'income' || params.mode === 'transfer' ? params.mode : 'expense';
+
+  const [mode, setMode] = useState<EntryMode>(initialMode);
+  const [amountText, setAmountText] = useState('');
+  const [description, setDescription] = useState('');
+  const [selectedWalletId, setSelectedWalletId] = useState('');
+  const [toWalletId, setToWalletId] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [selectedChargeMode, setSelectedChargeMode] = useState<ChargeMode | 'NONE'>('NONE');
+  const [customChargeText, setCustomChargeText] = useState('');
+  const [isEditingCharge, setIsEditingCharge] = useState(false);
+  const [usedSuggestion, setUsedSuggestion] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: walletsRes } = useGetWalletsQuery();
+  const { data: categoriesRes } = useGetCategoriesQuery();
+  const { data: sourcesRes } = useGetIncomeSourcesQuery();
+  const { data: rulesRes } = useGetChargeRulesQuery();
+  const { data: usageRes } = useGetMonthlyChargeUsageQuery();
+  const { data: suggestionsRes } = useGetRepeatSuggestionsQuery();
+
+  const [createExpense, { isLoading: isSavingExpense }] = useCreateExpenseMutation();
+  const [createIncome, { isLoading: isSavingIncome }] = useCreateIncomeMutation();
+  const [createTransfer, { isLoading: isSavingTransfer }] = useCreateTransferMutation();
+
+  const wallets = walletsRes?.data.wallets ?? [];
+  const categories = (categoriesRes?.data.categories ?? []).filter((c) => !c.isSystem);
+  const sources = sourcesRes?.data.sources ?? [];
+  const chargeRules = rulesRes?.data.rules ?? [];
+  const usage = usageRes?.data;
+  const suggestions = suggestionsRes?.data.suggestions ?? [];
+
+  useEffect(() => {
+    if (wallets.length > 0 && !selectedWalletId) {
+      const cash = wallets.find((w) => w.type === 'CASH');
+      const bkash = wallets.find((w) => w.type === 'BKASH');
+      if (mode === 'transfer') {
+        setSelectedWalletId(bkash?.id ?? wallets[0]!.id);
+        setToWalletId(cash?.id ?? wallets[1]?.id ?? wallets[0]!.id);
+      } else {
+        setSelectedWalletId(cash?.id ?? wallets[0]!.id);
+      }
+    }
+  }, [wallets, selectedWalletId, mode]);
+
+  useEffect(() => {
+    if (categories.length > 0 && !selectedCategoryId) {
+      setSelectedCategoryId(categories[0]!.id);
+    }
+  }, [categories, selectedCategoryId]);
+
+  useEffect(() => {
+    if (sources.length > 0 && !selectedSourceId) {
+      setSelectedSourceId(sources[0]!.id);
+    }
+  }, [sources, selectedSourceId]);
+
+  const fromWallet = wallets.find((w) => w.id === selectedWalletId);
+  const toWallet = wallets.find((w) => w.id === toWalletId);
+  const activeProvider = fromWallet ? mapWalletTypeToProvider(fromWallet.type) : null;
+
+  const providerRules: ChargeRuleDto[] = useMemo(() => {
+    if (!activeProvider) return [];
+    return chargeRules.filter((r) => r.provider === activeProvider && r.isActive);
+  }, [activeProvider, chargeRules]);
+
+  useEffect(() => {
+    if (mode === 'transfer' && toWallet?.type === 'CASH' && providerRules.length > 0) {
+      setSelectedChargeMode(providerRules[0]!.mode);
+    } else {
+      setSelectedChargeMode('NONE');
+    }
+    setIsEditingCharge(false);
+    setCustomChargeText('');
+  }, [mode, selectedWalletId, toWallet?.type, providerRules]);
+
+  const amountPaisa = parseBdtToPaisa(amountText);
+  const overridePaisa =
+    isEditingCharge && customChargeText.trim().length > 0
+      ? parseBdtToPaisa(customChargeText)
+      : null;
+
+  const chargePreview = useMemo(() => {
+    if (mode !== 'transfer' || !amountPaisa || amountPaisa <= 0 || selectedChargeMode === 'NONE') {
+      return null;
+    }
+    const rule = providerRules.find((r) => r.mode === selectedChargeMode);
+    if (!rule) return null;
+    const normalBkash = chargeRules.find(
+      (r) => r.provider === 'BKASH' && r.mode === 'NORMAL_AGENT'
+    );
+    return calculateCashoutCharge({
+      amountPaisa,
+      rule,
+      fallbackNormalRatePpm: normalBkash?.ratePpm ?? 18500,
+      usedMonthlyQuotaPaisa: usage?.bkashPriyoUsedPaisa ?? 0,
+      usedMonthlyTier1Count: usage?.npsbOtherAtmUsedCount ?? 0,
+      overrideChargePaisa: overridePaisa,
+    });
+  }, [mode, amountPaisa, selectedChargeMode, providerRules, chargeRules, usage, overridePaisa]);
+
+  const activeCategory = categories.find((c) => c.id === selectedCategoryId);
+
+  function applySuggestion(item: RepeatSuggestionDto): void {
+    setAmountText(String(item.amountPaisa / 100));
+    setSelectedCategoryId(item.categoryId);
+    setSelectedWalletId(item.walletId);
+    setDescription(item.description);
+    setUsedSuggestion(true);
+  }
+
+  async function handleSubmit(): Promise<void> {
+    setError(null);
+    if (!amountPaisa || amountPaisa <= 0) {
+      setError('Enter an amount greater than 0');
+      return;
+    }
+    if (!selectedWalletId) {
+      setError('Select a wallet');
+      return;
+    }
+
+    try {
+      if (mode === 'expense') {
+        if (!selectedCategoryId) {
+          setError('Select a category');
+          return;
+        }
+        if (!description.trim()) {
+          setError('Choose a description chip or type a short note');
+          return;
+        }
+        await createExpense({
+          amountPaisa,
+          walletId: selectedWalletId,
+          categoryId: selectedCategoryId,
+          description: description.trim(),
+          createdVia: usedSuggestion ? 'QUICK_SUGGESTION' : 'MANUAL',
+        }).unwrap();
+      } else if (mode === 'income') {
+        const sourceName = sources.find((s) => s.id === selectedSourceId)?.name ?? 'Income';
+        await createIncome({
+          amountPaisa,
+          walletId: selectedWalletId,
+          incomeSourceId: selectedSourceId,
+          description: description.trim() || `Received from ${sourceName}`,
+        }).unwrap();
+      } else {
+        if (!toWalletId || toWalletId === selectedWalletId) {
+          setError('Choose a different destination wallet');
+          return;
+        }
+        await createTransfer({
+          amountPaisa,
+          walletId: selectedWalletId,
+          toWalletId,
+          description: description.trim() || undefined,
+          chargeProvider:
+            selectedChargeMode !== 'NONE' && activeProvider ? activeProvider : null,
+          chargeMode: selectedChargeMode !== 'NONE' ? selectedChargeMode : null,
+          overrideChargePaisa: overridePaisa,
+        }).unwrap();
+      }
+
+      router.back();
+    } catch {
+      setError('Failed to save entry. Please check your connection and try again.');
+    }
+  }
+
+  const isBusy = isSavingExpense || isSavingIncome || isSavingTransfer;
+
+  return (
+    <SafeAreaView className="flex-1 bg-surface-muted">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        className="flex-1"
+      >
+        <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 py-3">
+          <Text className="text-lg font-bold text-ink">New entry</Text>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            className="h-10 w-10 items-center justify-center rounded-full"
+          >
+            <X size={22} color="#0F172A" />
+          </Pressable>
+        </View>
+
+        <View className="flex-row gap-2 bg-surface px-4 pb-3 pt-2">
+          {(
+            [
+              { key: 'expense', label: 'Expense' },
+              { key: 'income', label: 'Receive' },
+              { key: 'transfer', label: 'Cash-out' },
+            ] as const
+          ).map((tab) => (
+            <Pressable
+              key={tab.key}
+              onPress={() => {
+                setMode(tab.key);
+                setError(null);
+              }}
+              accessibilityRole="button"
+              className={`flex-1 items-center rounded-lg py-2.5 ${
+                mode === tab.key ? 'bg-brand' : 'bg-surface-muted'
+              }`}
+            >
+              <Text
+                className={`text-sm font-semibold ${
+                  mode === tab.key ? 'text-white' : 'text-ink-secondary'
+                }`}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <ScrollView className="flex-1 px-4 pt-4" keyboardShouldPersistTaps="handled">
+          {error ? (
+            <View className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
+              <Text className="text-sm text-danger">{error}</Text>
+            </View>
+          ) : null}
+
+          <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
+            <Text className="text-xs font-medium uppercase text-ink-muted">Amount (BDT)</Text>
+            <TextInput
+              value={amountText}
+              onChangeText={(text) => {
+                setAmountText(text.replace(/[^0-9.]/g, ''));
+                setUsedSuggestion(false);
+              }}
+              placeholder="0"
+              placeholderTextColor="#94A3B8"
+              keyboardType="decimal-pad"
+              accessibilityLabel="Amount in BDT"
+              className="mt-1 text-3xl font-bold text-ink"
+            />
+          </View>
+
+          {mode === 'expense' && suggestions.length > 0 ? (
+            <View className="mb-4">
+              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+                Quick repeat
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View className="flex-row gap-2">
+                  {suggestions.map((item) => (
+                    <Pressable
+                      key={`${item.description}-${item.amountPaisa}`}
+                      onPress={() => applySuggestion(item)}
+                      accessibilityRole="button"
+                      className="rounded-lg border border-surface-border bg-surface px-3 py-2"
+                    >
+                      <Text className="text-xs font-semibold text-ink">{item.description}</Text>
+                      <Text className="text-xs text-brand">
+                        {formatBdtFromPaisa(item.amountPaisa)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+          ) : null}
+
+          <View className="mb-4">
+            <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+              {mode === 'transfer' ? 'From wallet' : mode === 'income' ? 'To wallet' : 'Wallet'}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View className="flex-row gap-2">
+                {wallets.map((w) => (
+                  <Pressable
+                    key={w.id}
+                    onPress={() => setSelectedWalletId(w.id)}
+                    accessibilityRole="button"
+                    className={`rounded-lg border px-3.5 py-2 ${
+                      selectedWalletId === w.id
+                        ? 'border-brand bg-brand-tint'
+                        : 'border-surface-border bg-surface'
+                    }`}
+                  >
+                    <Text className="text-sm font-semibold text-ink">{w.name}</Text>
+                    <Text className="text-xs text-ink-muted">
+                      {formatBdtFromPaisa(w.balancePaisa)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+
+          {mode === 'transfer' ? (
+            <>
+              <View className="mb-4">
+                <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+                  To wallet
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View className="flex-row gap-2">
+                    {wallets
+                      .filter((w) => w.id !== selectedWalletId)
+                      .map((w) => (
+                        <Pressable
+                          key={w.id}
+                          onPress={() => setToWalletId(w.id)}
+                          accessibilityRole="button"
+                          className={`rounded-lg border px-3.5 py-2 ${
+                            toWalletId === w.id
+                              ? 'border-brand bg-brand-tint'
+                              : 'border-surface-border bg-surface'
+                          }`}
+                        >
+                          <Text className="text-sm font-semibold text-ink">{w.name}</Text>
+                        </Pressable>
+                      ))}
+                  </View>
+                </ScrollView>
+              </View>
+
+              {providerRules.length > 0 ? (
+                <View className="mb-4">
+                  <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+                    Cash-out / ATM charge mode
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {providerRules.map((rule) => (
+                      <Pressable
+                        key={rule.id}
+                        onPress={() => setSelectedChargeMode(rule.mode)}
+                        accessibilityRole="button"
+                        className={`rounded-lg border px-3 py-2 ${
+                          selectedChargeMode === rule.mode
+                            ? 'border-brand bg-brand-tint'
+                            : 'border-surface-border bg-surface'
+                        }`}
+                      >
+                        <Text className="text-xs font-semibold text-ink">{rule.label}</Text>
+                      </Pressable>
+                    ))}
+                    <Pressable
+                      onPress={() => setSelectedChargeMode('NONE')}
+                      accessibilityRole="button"
+                      className={`rounded-lg border px-3 py-2 ${
+                        selectedChargeMode === 'NONE'
+                          ? 'border-brand bg-brand-tint'
+                          : 'border-surface-border bg-surface'
+                      }`}
+                    >
+                      <Text className="text-xs font-semibold text-ink">No Charge</Text>
+                    </Pressable>
+                  </View>
+
+                  {activeProvider === 'BKASH' && selectedChargeMode === 'PRIYO_AGENT' && usage ? (
+                    <Text className="mt-2 text-xs text-ink-secondary">
+                      Priyo monthly quota used: {formatBdtFromPaisa(usage.bkashPriyoUsedPaisa)} /{' '}
+                      {formatBdtFromPaisa(usage.bkashPriyoQuotaPaisa)}
+                    </Text>
+                  ) : null}
+
+                  {activeProvider === 'BANK_ATM' &&
+                  selectedChargeMode === 'OTHER_BANK_ATM' &&
+                  usage ? (
+                    <Text className="mt-2 text-xs text-ink-secondary">
+                      Other-bank ATM withdrawals this month: {usage.npsbOtherAtmUsedCount} /{' '}
+                      {usage.npsbOtherAtmTier1Limit} at 15 BDT
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {chargePreview ? (
+                <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-xs font-semibold uppercase text-ink-muted">
+                      Auto-charge preview
+                    </Text>
+                    <Pressable
+                      onPress={() => setIsEditingCharge((prev) => !prev)}
+                      accessibilityRole="button"
+                    >
+                      <Text className="text-xs font-semibold text-brand">
+                        {isEditingCharge ? 'Use auto rate' : 'Edit charge'}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {isEditingCharge ? (
+                    <TextInput
+                      value={customChargeText}
+                      onChangeText={(t) => setCustomChargeText(t.replace(/[^0-9.]/g, ''))}
+                      placeholder="Actual charge in BDT"
+                      keyboardType="decimal-pad"
+                      className="mt-2 h-10 rounded-lg border border-surface-border px-3 text-sm text-ink"
+                    />
+                  ) : null}
+
+                  <View className="mt-2 gap-1">
+                    <Text className="text-sm text-ink">
+                      Auto expense: {formatBdtFromPaisa(chargePreview.chargePaisa)}
+                    </Text>
+                    <Text className="text-sm font-semibold text-ink">
+                      Total deducted from {fromWallet?.name}:{' '}
+                      {formatBdtFromPaisa(chargePreview.totalDeductedPaisa)}
+                    </Text>
+                    <Text className="text-xs text-ink-muted">
+                      Description: {chargePreview.autoDescription}
+                    </Text>
+                  </View>
+
+                  {chargePreview.warningMessage ? (
+                    <Text className="mt-2 text-xs font-medium text-warning">
+                      {chargePreview.warningMessage}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
+          {mode === 'expense' ? (
+            <View className="mb-4">
+              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">Category</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {categories.map((cat) => (
+                  <Pressable
+                    key={cat.id}
+                    onPress={() => setSelectedCategoryId(cat.id)}
+                    accessibilityRole="button"
+                    className={`rounded-lg border px-3 py-2 ${
+                      selectedCategoryId === cat.id
+                        ? 'border-brand bg-brand-tint'
+                        : 'border-surface-border bg-surface'
+                    }`}
+                  >
+                    <Text className="text-xs font-semibold text-ink">{cat.name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {mode === 'income' ? (
+            <View className="mb-4">
+              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">Source</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {sources.map((src) => (
+                  <Pressable
+                    key={src.id}
+                    onPress={() => setSelectedSourceId(src.id)}
+                    accessibilityRole="button"
+                    className={`rounded-lg border px-3 py-2 ${
+                      selectedSourceId === src.id
+                        ? 'border-brand bg-brand-tint'
+                        : 'border-surface-border bg-surface'
+                    }`}
+                  >
+                    <Text className="text-xs font-semibold text-ink">{src.name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View className="mb-6">
+            <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+              Description / short note
+            </Text>
+
+            {mode === 'expense' && activeCategory && activeCategory.presetDescriptions.length > 0 ? (
+              <View className="mb-2 flex-row flex-wrap gap-2">
+                {activeCategory.presetDescriptions.map((preset) => (
+                  <Pressable
+                    key={preset}
+                    onPress={() => setDescription(preset)}
+                    accessibilityRole="button"
+                    className={`rounded-full border px-3 py-1.5 ${
+                      description === preset
+                        ? 'border-brand bg-brand-tint'
+                        : 'border-surface-border bg-surface'
+                    }`}
+                  >
+                    <Text className="text-xs text-ink">{preset}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
+            <TextInput
+              value={description}
+              onChangeText={setDescription}
+              placeholder={
+                mode === 'transfer'
+                  ? 'Optional transfer note'
+                  : mode === 'income'
+                    ? 'e.g. Monthly allowance from Baba'
+                    : 'Choose a chip above or type note'
+              }
+              placeholderTextColor="#94A3B8"
+              className="h-12 rounded-lg border border-surface-border bg-surface px-3.5 text-sm text-ink"
+            />
+          </View>
+
+          <View className="pb-10">
+            <PrimaryButton
+              label={
+                mode === 'expense'
+                  ? 'Save expense'
+                  : mode === 'income'
+                    ? 'Save received'
+                    : 'Confirm transfer'
+              }
+              isLoading={isBusy}
+              onPress={() => void handleSubmit()}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

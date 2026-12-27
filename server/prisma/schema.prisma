@@ -86,6 +86,7 @@ model User {
   email                  String   @unique
   emailVerified          Boolean  @default(false)
   image                  String?
+  timezone               String   @default("Asia/Dhaka")
   hasCompletedOnboarding Boolean  @default(false)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -254,6 +255,7 @@ model MonthLedger {
   userId                 String
   user                   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   yearMonth              String
+  timezone               String      @default("Asia/Dhaka")
   status                 MonthStatus @default(OPEN)
   openingBalancePaisa    BigInt      @default(0)
   openingWalletSnapshots Json
