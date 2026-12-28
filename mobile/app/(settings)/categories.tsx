@@ -57,27 +57,27 @@ export default function ManageCategoriesScreen(): JSX.Element {
   }
 
   return (
-    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4">
+    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4 dark:bg-slate-950">
       {error ? (
-        <View className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3">
-          <Text className="text-xs text-danger">{error}</Text>
+        <View className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
+          <Text className="text-sm text-danger">{error}</Text>
         </View>
       ) : null}
 
-      <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+      <Text className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
         Expense categories ({categories.length})
       </Text>
-      <View className="gap-2">
+      <View className="gap-2.5">
         {categories.map((c) => (
           <View
             key={c.id}
-            className="rounded-xl border border-surface-border bg-surface px-4 py-3"
+            className="rounded-2xl border border-surface-border bg-surface px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900"
           >
-            <Text className="text-sm font-semibold text-ink">
+            <Text className="text-base font-semibold text-ink dark:text-slate-100">
               {c.name} {c.isSystem ? '(System)' : ''}
             </Text>
             {c.presetDescriptions.length > 0 ? (
-              <Text className="mt-0.5 text-xs text-ink-muted">
+              <Text className="mt-1 text-sm text-ink-muted dark:text-slate-400">
                 Presets: {c.presetDescriptions.join(', ')}
               </Text>
             ) : null}
@@ -85,8 +85,10 @@ export default function ManageCategoriesScreen(): JSX.Element {
         ))}
       </View>
 
-      <View className="mt-5 rounded-xl border border-surface-border bg-surface p-4">
-        <Text className="mb-3 text-sm font-bold text-ink">Add expense category</Text>
+      <View className="mt-5 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+        <Text className="mb-3 text-base font-bold text-ink dark:text-slate-50">
+          Add expense category
+        </Text>
         <FormInput label="Name" value={catName} onChangeText={setCatName} placeholder="e.g. Gym" />
         <FormInput
           label="Quick description chips (comma separated)"
@@ -101,21 +103,21 @@ export default function ManageCategoriesScreen(): JSX.Element {
         />
       </View>
 
-      <Text className="mb-2 mt-6 text-xs font-semibold uppercase text-ink-muted">
+      <Text className="mb-2.5 mt-6 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
         Income sources ({sources.length})
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {sources.map((s) => (
           <View
             key={s.id}
-            className="rounded-full border border-surface-border bg-surface px-3.5 py-1.5"
+            className="rounded-full border border-surface-border bg-surface px-4 py-2 dark:border-slate-700 dark:bg-slate-900"
           >
-            <Text className="text-xs font-semibold text-ink">{s.name}</Text>
+            <Text className="text-sm font-semibold text-ink dark:text-slate-100">{s.name}</Text>
           </View>
         ))}
       </View>
 
-      <View className="my-5 rounded-xl border border-surface-border bg-surface p-4">
+      <View className="my-5 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
         <FormInput
           label="Add income source"
           value={sourceName}

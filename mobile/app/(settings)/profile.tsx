@@ -59,14 +59,16 @@ export default function EditProfileScreen(): JSX.Element {
   }
 
   return (
-    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4">
+    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4 dark:bg-slate-950">
       {statusMsg ? (
-        <View className="mb-4 rounded-lg border border-brand/30 bg-brand-tint p-3">
-          <Text className="text-sm text-brand-dark">{statusMsg}</Text>
+        <View className="mb-4 rounded-xl border border-brand/30 bg-brand-tint p-3.5 dark:bg-emerald-950">
+          <Text className="text-sm font-medium text-brand-dark dark:text-emerald-300">
+            {statusMsg}
+          </Text>
         </View>
       ) : null}
       {error ? (
-        <View className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
+        <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
           <Text className="text-sm text-danger">{error}</Text>
         </View>
       ) : null}
@@ -90,10 +92,14 @@ export default function EditProfileScreen(): JSX.Element {
       <PrimaryButton label="Save profile" isLoading={isLoading} onPress={() => void handleSave()} />
 
       {profile ? (
-        <View className="mt-6 rounded-xl border border-surface-border bg-surface p-4">
-          <Text className="text-xs font-semibold uppercase text-ink-muted">Linked sign-in</Text>
-          <Text className="mt-1.5 text-sm text-ink">Email: {profile.email}</Text>
-          <Text className="mt-1 text-xs text-ink-secondary">
+        <View className="mt-6 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+            Linked sign-in
+          </Text>
+          <Text className="mt-2 text-base font-medium text-ink dark:text-slate-100">
+            Email: {profile.email}
+          </Text>
+          <Text className="mt-1 text-sm text-ink-secondary dark:text-slate-400">
             Providers: {profile.providers.join(', ') || 'email'}
           </Text>
         </View>

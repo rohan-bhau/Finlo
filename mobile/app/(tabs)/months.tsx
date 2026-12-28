@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Clock, Lock } from 'lucide-react-native';
 import { formatBdtFromPaisa } from '@finlo/shared';
+import { AppHeader } from '../../src/components/AppHeader';
 import { useGetMonthCardsQuery } from '../../src/store/phase3Api';
 
 export default function MonthsArchiveScreen(): JSX.Element {
@@ -11,13 +12,11 @@ export default function MonthsArchiveScreen(): JSX.Element {
   const months = data?.data.months ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
-      <View className="border-b border-surface-border bg-surface px-4 py-4">
-        <Text className="text-xl font-bold text-ink">Monthly summary</Text>
-        <Text className="mt-0.5 text-xs text-ink-secondary">
-          Past months lock permanently after the 3-day grace window.
-        </Text>
-      </View>
+    <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <AppHeader
+        title="Monthly summary"
+        subtitle="Past months lock permanently after 3-day grace"
+      />
 
       <ScrollView
         className="flex-1 px-4 pt-4"
@@ -28,15 +27,17 @@ export default function MonthsArchiveScreen(): JSX.Element {
         {isLoading ? (
           <View className="gap-3">
             {[1, 2, 3].map((i) => (
-              <View key={i} className="h-36 rounded-xl bg-surface-border" />
+              <View key={i} className="h-36 rounded-2xl bg-surface-border dark:bg-slate-800" />
             ))}
           </View>
         ) : months.length === 0 ? (
-          <View className="rounded-xl border border-surface-border bg-surface p-5">
-            <Text className="text-sm text-ink-secondary">No monthly ledgers recorded yet.</Text>
+          <View className="rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Text className="text-sm text-ink-secondary dark:text-slate-400">
+              No monthly ledgers recorded yet.
+            </Text>
           </View>
         ) : (
-          <View className="gap-3 pb-8">
+          <View className="gap-3.5 pb-8">
             {months.map((m) => (
               <Pressable
                 key={m.id}
@@ -47,28 +48,30 @@ export default function MonthsArchiveScreen(): JSX.Element {
                   })
                 }
                 accessibilityRole="button"
-                className="rounded-xl border border-surface-border bg-surface p-4"
+                className="rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-ink">{m.yearMonth}</Text>
+                  <Text className="text-lg font-bold text-ink dark:text-slate-50">
+                    {m.yearMonth}
+                  </Text>
                   <View
-                    className={`flex-row items-center gap-1 rounded-full px-2.5 py-0.5 ${
+                    className={`flex-row items-center gap-1 rounded-full px-3 py-1 ${
                       m.status === 'OPEN'
-                        ? 'bg-brand-tint'
+                        ? 'bg-brand-tint dark:bg-emerald-950'
                         : m.status === 'GRACE'
                           ? 'bg-warning/15'
-                          : 'bg-surface-muted'
+                          : 'bg-surface-muted dark:bg-slate-800'
                     }`}
                   >
-                    {m.status === 'LOCKED' ? <Lock size={12} color="#475569" /> : null}
+                    {m.status === 'LOCKED' ? <Lock size={12} color="#64748B" /> : null}
                     {m.status === 'GRACE' ? <Clock size={12} color="#D97706" /> : null}
                     <Text
                       className={`text-xs font-semibold ${
                         m.status === 'OPEN'
-                          ? 'text-brand-dark'
+                          ? 'text-brand-dark dark:text-emerald-300'
                           : m.status === 'GRACE'
                             ? 'text-warning'
-                            : 'text-ink-secondary'
+                            : 'text-ink-secondary dark:text-slate-300'
                       }`}
                     >
                       {m.status === 'OPEN'
@@ -80,28 +83,28 @@ export default function MonthsArchiveScreen(): JSX.Element {
                   </View>
                 </View>
 
-                <View className="mt-3 flex-row justify-between border-t border-surface-border pt-3">
+                <View className="mt-3.5 flex-row justify-between border-t border-surface-border pt-3.5 dark:border-slate-800">
                   <View>
-                    <Text className="text-xs text-ink-muted">Opening</Text>
-                    <Text className="text-sm font-semibold text-ink">
+                    <Text className="text-xs text-ink-muted dark:text-slate-400">Opening</Text>
+                    <Text className="mt-0.5 text-sm font-semibold text-ink dark:text-slate-100">
                       {formatBdtFromPaisa(m.openingBalancePaisa)}
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-xs text-ink-muted">Received</Text>
-                    <Text className="text-sm font-semibold text-brand">
+                    <Text className="text-xs text-ink-muted dark:text-slate-400">Received</Text>
+                    <Text className="mt-0.5 text-sm font-semibold text-brand">
                       +{formatBdtFromPaisa(m.totalReceivedPaisa)}
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-xs text-ink-muted">Spent</Text>
-                    <Text className="text-sm font-semibold text-danger">
+                    <Text className="text-xs text-ink-muted dark:text-slate-400">Spent</Text>
+                    <Text className="mt-0.5 text-sm font-semibold text-danger">
                       -{formatBdtFromPaisa(m.totalSpentPaisa)}
                     </Text>
                   </View>
                   <View className="items-end">
-                    <Text className="text-xs text-ink-muted">Remaining</Text>
-                    <Text className="text-sm font-bold text-ink">
+                    <Text className="text-xs text-ink-muted dark:text-slate-400">Remaining</Text>
+                    <Text className="mt-0.5 text-sm font-bold text-ink dark:text-slate-50">
                       {formatBdtFromPaisa(m.closingBalancePaisa)}
                     </Text>
                   </View>
@@ -112,9 +115,9 @@ export default function MonthsArchiveScreen(): JSX.Element {
                     {m.topCategories.map((cat) => (
                       <View
                         key={cat.categoryName}
-                        className="rounded-md bg-surface-muted px-2 py-1"
+                        className="rounded-lg bg-surface-muted px-2.5 py-1 dark:bg-slate-800"
                       >
-                        <Text className="text-xs text-ink-secondary">
+                        <Text className="text-xs font-medium text-ink-secondary dark:text-slate-300">
                           {cat.categoryName} ({cat.percentage}%)
                         </Text>
                       </View>

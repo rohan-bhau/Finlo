@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, Search } from 'lucide-react-native';
 import { formatBdtFromPaisa, type TransactionDto } from '@finlo/shared';
+import { AppHeader } from '../../src/components/AppHeader';
 import { useGetTransactionsQuery, useGetWalletsQuery } from '../../src/store/ledgerApi';
 
 type FilterType = 'ALL' | 'EXPENSE' | 'INCOME' | 'TRANSFER';
@@ -55,21 +49,24 @@ export default function HisabLedgerScreen(): JSX.Element {
   }, [items]);
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
-      <View className="border-b border-surface-border bg-surface px-4 pb-3 pt-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xl font-bold text-ink">Hisab</Text>
+    <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <AppHeader
+        title="Hisab"
+        subtitle="All transactions and transfers"
+        rightExtra={
           <Pressable
             onPress={() => router.push('/(modals)/quick-add')}
             accessibilityRole="button"
-            className="flex-row items-center gap-1 rounded-lg bg-brand px-3 py-2"
+            className="h-10 flex-row items-center gap-1 rounded-xl bg-brand px-3"
           >
             <Plus size={16} color="#FFFFFF" />
             <Text className="text-xs font-semibold text-white">Add</Text>
           </Pressable>
-        </View>
+        }
+      />
 
-        <View className="mt-3 flex-row gap-1.5">
+      <View className="border-b border-surface-border bg-surface px-4 pb-3.5 pt-3 dark:border-slate-800 dark:bg-slate-900">
+        <View className="flex-row gap-1.5">
           {(
             [
               { key: 'ALL', label: 'All' },
@@ -82,13 +79,17 @@ export default function HisabLedgerScreen(): JSX.Element {
               key={tab.key}
               onPress={() => setTypeFilter(tab.key)}
               accessibilityRole="button"
-              className={`flex-1 items-center rounded-lg py-2 ${
-                typeFilter === tab.key ? 'bg-brand' : 'bg-surface-muted'
+              className={`flex-1 items-center rounded-xl py-2.5 ${
+                typeFilter === tab.key
+                  ? 'bg-brand'
+                  : 'bg-surface-muted dark:bg-slate-800'
               }`}
             >
               <Text
                 className={`text-xs font-semibold ${
-                  typeFilter === tab.key ? 'text-white' : 'text-ink-secondary'
+                  typeFilter === tab.key
+                    ? 'text-white'
+                    : 'text-ink-secondary dark:text-slate-300'
                 }`}
               >
                 {tab.label}
@@ -97,14 +98,14 @@ export default function HisabLedgerScreen(): JSX.Element {
           ))}
         </View>
 
-        <View className="mt-3 flex-row items-center rounded-lg border border-surface-border bg-surface-muted px-3">
-          <Search size={16} color="#64748B" />
+        <View className="mt-3 flex-row items-center rounded-xl border border-surface-border bg-surface-muted px-3 dark:border-slate-700 dark:bg-slate-800">
+          <Search size={17} color="#64748B" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search description..."
             placeholderTextColor="#94A3B8"
-            className="ml-2 h-10 flex-1 text-sm text-ink"
+            className="ml-2 h-11 flex-1 text-base text-ink dark:text-slate-100"
           />
         </View>
 
@@ -113,24 +114,26 @@ export default function HisabLedgerScreen(): JSX.Element {
             <Pressable
               onPress={() => setWalletFilter(undefined)}
               accessibilityRole="button"
-              className={`rounded-full border px-3 py-1 ${
-                !walletFilter ? 'border-brand bg-brand-tint' : 'border-surface-border bg-surface'
+              className={`rounded-full border px-3.5 py-1.5 ${
+                !walletFilter
+                  ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                  : 'border-surface-border bg-surface dark:border-slate-700 dark:bg-slate-900'
               }`}
             >
-              <Text className="text-xs font-medium text-ink">All wallets</Text>
+              <Text className="text-xs font-semibold text-ink dark:text-slate-100">All wallets</Text>
             </Pressable>
             {wallets.map((w) => (
               <Pressable
                 key={w.id}
                 onPress={() => setWalletFilter(w.id)}
                 accessibilityRole="button"
-                className={`rounded-full border px-3 py-1 ${
+                className={`rounded-full border px-3.5 py-1.5 ${
                   walletFilter === w.id
-                    ? 'border-brand bg-brand-tint'
-                    : 'border-surface-border bg-surface'
+                    ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                    : 'border-surface-border bg-surface dark:border-slate-700 dark:bg-slate-900'
                 }`}
               >
-                <Text className="text-xs font-medium text-ink">{w.name}</Text>
+                <Text className="text-xs font-semibold text-ink dark:text-slate-100">{w.name}</Text>
               </Pressable>
             ))}
           </View>
@@ -138,7 +141,7 @@ export default function HisabLedgerScreen(): JSX.Element {
       </View>
 
       <ScrollView
-        className="flex-1 px-4 pt-3"
+        className="flex-1 px-4 pt-3.5"
         refreshControl={
           <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => void refetch()} />
         }
@@ -146,13 +149,15 @@ export default function HisabLedgerScreen(): JSX.Element {
         {isLoading ? (
           <View className="gap-2.5">
             {[1, 2, 3, 4, 5].map((i) => (
-              <View key={i} className="h-16 rounded-xl bg-surface-border" />
+              <View key={i} className="h-16 rounded-2xl bg-surface-border dark:bg-slate-800" />
             ))}
           </View>
         ) : groupedByDate.length === 0 ? (
-          <View className="mt-6 rounded-xl border border-surface-border bg-surface p-5">
-            <Text className="text-sm font-medium text-ink">No matching transactions</Text>
-            <Text className="mt-1 text-xs text-ink-secondary">
+          <View className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Text className="text-base font-semibold text-ink dark:text-slate-100">
+              No matching transactions
+            </Text>
+            <Text className="mt-1 text-sm text-ink-secondary dark:text-slate-400">
               Try clearing your filters or record a new transaction.
             </Text>
           </View>
@@ -160,10 +165,10 @@ export default function HisabLedgerScreen(): JSX.Element {
           <View className="gap-4 pb-8">
             {groupedByDate.map(([dateKey, dayItems]) => (
               <View key={dateKey}>
-                <Text className="mb-1.5 text-xs font-semibold uppercase text-ink-muted">
+                <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                   {dateKey}
                 </Text>
-                <View className="gap-2">
+                <View className="gap-2.5">
                   {dayItems.map((tx) => (
                     <Pressable
                       key={tx.id}
@@ -174,11 +179,13 @@ export default function HisabLedgerScreen(): JSX.Element {
                         })
                       }
                       accessibilityRole="button"
-                      className="flex-row items-center justify-between rounded-xl border border-surface-border bg-surface px-4 py-3"
+                      className="flex-row items-center justify-between rounded-2xl border border-surface-border bg-surface px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900"
                     >
                       <View className="flex-1 pr-3">
-                        <Text className="text-sm font-semibold text-ink">{tx.description}</Text>
-                        <Text className="text-xs text-ink-muted">
+                        <Text className="text-base font-semibold text-ink dark:text-slate-100">
+                          {tx.description}
+                        </Text>
+                        <Text className="mt-0.5 text-xs text-ink-muted dark:text-slate-400">
                           {tx.walletName}
                           {tx.toWalletName ? ` -> ${tx.toWalletName}` : ''}
                           {tx.categoryName ? ` | ${tx.categoryName}` : ''}
@@ -186,7 +193,8 @@ export default function HisabLedgerScreen(): JSX.Element {
                         </Text>
                       </View>
                       <Text
-                        className={`text-sm font-bold ${
+                        style={{ fontVariant: ['tabular-nums'] }}
+                        className={`text-base font-bold ${
                           tx.type === 'INCOME'
                             ? 'text-brand'
                             : tx.type === 'EXPENSE'

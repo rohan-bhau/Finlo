@@ -21,20 +21,20 @@ export function FormInput({
 
   return (
     <View className="mb-4">
-      <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+      <Text className="mb-1.5 text-sm font-semibold text-ink-secondary dark:text-slate-300">
         {label}
       </Text>
       <View
-        className={`flex-row items-center rounded-xl border bg-surface px-3.5 ${
+        className={`flex-row items-center rounded-xl border bg-surface px-3.5 dark:bg-slate-900 ${
           error
             ? 'border-danger'
             : isFocused
               ? 'border-brand'
-              : 'border-surface-border'
+              : 'border-surface-border dark:border-slate-700'
         }`}
       >
         <TextInput
-          className="h-12 flex-1 text-base text-ink"
+          className="h-12 flex-1 text-base text-ink dark:text-slate-100"
           placeholderTextColor="#94A3B8"
           secureTextEntry={isPassword && !isVisible}
           accessibilityLabel={label}

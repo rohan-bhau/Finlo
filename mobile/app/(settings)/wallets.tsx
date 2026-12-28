@@ -40,33 +40,35 @@ export default function ManageWalletsScreen(): JSX.Element {
   }
 
   return (
-    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4">
-      <View className="gap-2.5">
+    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4 dark:bg-slate-950">
+      <View className="gap-3">
         {wallets.map((w) => (
           <View
             key={w.id}
-            className="flex-row items-center justify-between rounded-xl border border-surface-border bg-surface p-4"
+            className="flex-row items-center justify-between rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
           >
             <View>
-              <Text className="text-sm font-bold text-ink">{w.name}</Text>
-              <Text className="text-xs text-ink-muted">
+              <Text className="text-base font-bold text-ink dark:text-slate-50">{w.name}</Text>
+              <Text className="mt-0.5 text-sm text-ink-muted dark:text-slate-400">
                 {w.type} | {formatBdtFromPaisa(w.balancePaisa)}
               </Text>
             </View>
             <Pressable
               onPress={() => void updateWallet({ id: w.id, body: { isArchived: true } })}
               accessibilityRole="button"
-              className="rounded-md border border-surface-border px-2.5 py-1"
+              className="rounded-lg border border-surface-border px-3 py-1.5 dark:border-slate-700"
             >
-              <Text className="text-xs text-ink-secondary">Archive</Text>
+              <Text className="text-sm font-medium text-ink-secondary dark:text-slate-300">
+                Archive
+              </Text>
             </Pressable>
           </View>
         ))}
       </View>
 
-      <View className="my-6 rounded-xl border border-surface-border bg-surface p-4">
-        <Text className="mb-3 text-sm font-bold text-ink">Add wallet</Text>
-        {error ? <Text className="mb-2 text-xs text-danger">{error}</Text> : null}
+      <View className="my-6 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+        <Text className="mb-3 text-base font-bold text-ink dark:text-slate-50">Add wallet</Text>
+        {error ? <Text className="mb-2 text-sm text-danger">{error}</Text> : null}
         <FormInput label="Wallet name" value={name} onChangeText={setName} placeholder="e.g. City Bank" />
         <View className="mb-4 flex-row flex-wrap gap-2">
           {WALLET_TYPES.map((t) => (
@@ -74,11 +76,13 @@ export default function ManageWalletsScreen(): JSX.Element {
               key={t}
               onPress={() => setType(t)}
               accessibilityRole="button"
-              className={`rounded-lg border px-3 py-1.5 ${
-                type === t ? 'border-brand bg-brand-tint' : 'border-surface-border bg-surface-muted'
+              className={`rounded-lg border px-3 py-2 ${
+                type === t
+                  ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                  : 'border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
               }`}
             >
-              <Text className="text-xs font-semibold text-ink">{t}</Text>
+              <Text className="text-xs font-semibold text-ink dark:text-slate-100">{t}</Text>
             </Pressable>
           ))}
         </View>

@@ -24,20 +24,20 @@ export function PrimaryButton({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: isLoading }}
-      className={`h-12 flex-row items-center justify-center rounded-lg px-4 ${
+      className={`h-12 flex-row items-center justify-center rounded-xl px-4 ${
         isPrimary
           ? isDisabled
             ? 'bg-brand/60'
             : 'bg-brand active:bg-brand-dark'
-          : 'border border-surface-border bg-surface active:bg-surface-muted'
+          : 'border border-surface-border bg-surface active:bg-surface-muted dark:border-slate-700 dark:bg-slate-900'
       }`}
     >
       {isLoading ? (
-        <ActivityIndicator color={isPrimary ? '#FFFFFF' : '#0F172A'} />
+        <ActivityIndicator color={isPrimary ? '#FFFFFF' : '#059669'} />
       ) : (
         <Text
           className={`text-base font-semibold ${
-            isPrimary ? 'text-white' : 'text-ink'
+            isPrimary ? 'text-white' : 'text-ink dark:text-slate-100'
           }`}
         >
           {label}

@@ -2,9 +2,12 @@ import { Tabs } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { CalendarDays, Home, ListOrdered, MessageSquare } from 'lucide-react-native';
 import type { RootState } from '../../src/store';
+import { useAppTheme } from '../../src/hooks/useAppTheme';
 
 export default function TabsLayout(): JSX.Element | null {
   const status = useSelector((state: RootState) => state.auth.status);
+  const { colors } = useAppTheme();
+
   if (status !== 'authenticated') {
     return null;
   }
@@ -13,11 +16,15 @@ export default function TabsLayout(): JSX.Element | null {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#059669',
-        tabBarInactiveTintColor: '#64748B',
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.inkMuted,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
+        },
         tabBarStyle: {
-          borderTopColor: '#E2E8F0',
-          backgroundColor: '#FFFFFF',
+          borderTopColor: colors.border,
+          backgroundColor: colors.card,
           height: 68,
           paddingBottom: 10,
           paddingTop: 6,

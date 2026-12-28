@@ -26,31 +26,31 @@ export default function ChargeRulesSettingsScreen(): JSX.Element {
   }
 
   return (
-    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4">
+    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4 dark:bg-slate-950">
       {usage ? (
-        <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
-          <Text className="text-xs font-semibold uppercase text-ink-muted">
+        <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
             Current month usage ({usage.yearMonth})
           </Text>
-          <Text className="mt-2 text-sm font-semibold text-ink">
+          <Text className="mt-2 text-base font-bold text-ink dark:text-slate-50">
             bKash Priyo Agent: {formatBdtFromPaisa(usage.bkashPriyoUsedPaisa)} /{' '}
             {formatBdtFromPaisa(usage.bkashPriyoQuotaPaisa)}
           </Text>
-          <Text className="mt-1 text-xs text-ink-secondary">
+          <Text className="mt-1 text-sm text-ink-secondary dark:text-slate-400">
             Other-bank NPSB ATM withdrawals: {usage.npsbOtherAtmUsedCount} /{' '}
             {usage.npsbOtherAtmTier1Limit} discounted tier
           </Text>
         </View>
       ) : null}
 
-      <View className="gap-2.5">
+      <View className="gap-3">
         {rules.map((r) => (
           <View
             key={r.id}
-            className="rounded-xl border border-surface-border bg-surface px-4 py-3.5"
+            className="rounded-2xl border border-surface-border bg-surface px-4 py-4 dark:border-slate-800 dark:bg-slate-900"
           >
-            <Text className="text-sm font-bold text-ink">{r.label}</Text>
-            <Text className="mt-0.5 text-xs text-ink-secondary">
+            <Text className="text-base font-bold text-ink dark:text-slate-50">{r.label}</Text>
+            <Text className="mt-1 text-sm text-ink-secondary dark:text-slate-400">
               {r.ratePpm !== null
                 ? `${(r.ratePpm / 1000).toFixed(2)} BDT per 1,000 (${(r.ratePpm / 10000).toFixed(3)}%)`
                 : r.tier2FlatPaisa !== null

@@ -10,10 +10,9 @@ import {
   Globe,
   Mic,
   Plus,
-  Settings,
 } from 'lucide-react-native';
 import { formatBdtFromPaisa } from '@finlo/shared';
-import { FinloLogo } from '../../src/components/FinloLogo';
+import { AppHeader } from '../../src/components/AppHeader';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import type { AppDispatch, RootState } from '../../src/store';
 import { setAuthenticated } from '../../src/store/authSlice';
@@ -53,32 +52,15 @@ export default function HomeDashboardScreen(): JSX.Element {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <AppHeader showLogo badge={summary?.yearMonth} />
+
       <ScrollView
         className="flex-1 px-4 pt-4"
         refreshControl={
           <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => void refetch()} />
         }
       >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center gap-2.5">
-            <FinloLogo size={32} />
-            {summary ? (
-              <View className="rounded-full bg-brand-tint px-2.5 py-0.5">
-                <Text className="text-xs font-semibold text-brand-dark">{summary.yearMonth}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Pressable
-            onPress={() => router.push('/(settings)')}
-            accessibilityRole="button"
-            accessibilityLabel="Profile and settings"
-            className="h-11 w-11 items-center justify-center rounded-full border border-surface-border bg-surface"
-          >
-            <Settings size={20} color="#0F172A" />
-          </Pressable>
-        </View>
-
         {summary?.activeGraceMonth ? (
           <Pressable
             onPress={() =>
@@ -88,57 +70,59 @@ export default function HomeDashboardScreen(): JSX.Element {
               })
             }
             accessibilityRole="button"
-            className="mt-4 flex-row items-center gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5"
+            className="mb-3.5 flex-row items-center gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3.5"
           >
             <AlertTriangle size={18} color="#D97706" />
-            <Text className="flex-1 text-xs font-medium text-ink">
+            <Text className="flex-1 text-sm font-medium text-ink dark:text-slate-100">
               {summary.activeGraceMonth.yearMonth} locks permanently in{' '}
-              {summary.activeGraceMonth.hoursRemaining}h. Tap to review or fix entries.
+              {summary.activeGraceMonth.hoursRemaining}h. Tap to review entries.
             </Text>
           </Pressable>
         ) : null}
 
         {hasTimezoneMismatch ? (
-          <View className="mt-3 rounded-xl border border-info/30 bg-info/10 p-3.5">
+          <View className="mb-3.5 rounded-xl border border-info/30 bg-info/10 p-3.5">
             <View className="flex-row items-center gap-2">
-              <Globe size={16} color="#2563EB" />
-              <Text className="flex-1 text-xs font-medium text-ink">
+              <Globe size={18} color="#2563EB" />
+              <Text className="flex-1 text-sm font-medium text-ink dark:text-slate-100">
                 Device timezone is {deviceTz} (saved: {summary?.timezone}). Switch for upcoming
                 months?
               </Text>
             </View>
-            <View className="mt-2.5 flex-row gap-2">
+            <View className="mt-3 flex-row gap-2">
               <Pressable
                 onPress={() => void handleSwitchTimezone()}
                 disabled={isUpdatingTz}
                 accessibilityRole="button"
-                className="rounded-lg bg-info px-3 py-1.5"
+                className="rounded-lg bg-info px-3.5 py-2"
               >
                 <Text className="text-xs font-semibold text-white">Switch to {deviceTz}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setDismissedTzBanner(true)}
                 accessibilityRole="button"
-                className="rounded-lg border border-surface-border bg-surface px-3 py-1.5"
+                className="rounded-lg border border-surface-border bg-surface px-3.5 py-2 dark:border-slate-700 dark:bg-slate-900"
               >
-                <Text className="text-xs font-medium text-ink-secondary">Keep saved</Text>
+                <Text className="text-xs font-medium text-ink-secondary dark:text-slate-300">
+                  Keep saved
+                </Text>
               </Pressable>
             </View>
           </View>
         ) : null}
 
         {isLoading ? (
-          <View className="mt-5 gap-3">
-            <View className="h-36 rounded-xl bg-surface-border" />
+          <View className="gap-3">
+            <View className="h-40 rounded-2xl bg-surface-border dark:bg-slate-800" />
             <View className="flex-row gap-3">
-              <View className="h-20 flex-1 rounded-xl bg-surface-border" />
-              <View className="h-20 flex-1 rounded-xl bg-surface-border" />
+              <View className="h-24 flex-1 rounded-2xl bg-surface-border dark:bg-slate-800" />
+              <View className="h-24 flex-1 rounded-2xl bg-surface-border dark:bg-slate-800" />
             </View>
-            <View className="h-24 rounded-xl bg-surface-border" />
+            <View className="h-24 rounded-2xl bg-surface-border dark:bg-slate-800" />
           </View>
         ) : isError || !summary ? (
-          <View className="mt-6 rounded-xl border border-surface-border bg-surface p-5">
-            <Text className="text-sm font-medium text-ink">
+          <View className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Text className="text-base font-semibold text-ink dark:text-slate-100">
               Unable to load your monthly dashboard.
             </Text>
             <View className="mt-3">
@@ -147,15 +131,23 @@ export default function HomeDashboardScreen(): JSX.Element {
           </View>
         ) : (
           <>
-            <View className="mt-4 rounded-xl bg-brand p-5">
-              <Text className="text-xs font-medium uppercase text-brand-light">Available now</Text>
-              <Text className="mt-1 text-3xl font-bold text-white">
+            <View className="rounded-2xl bg-brand p-5">
+              <Text className="text-xs font-semibold uppercase tracking-wider text-brand-light">
+                Available now
+              </Text>
+              <Text
+                style={{ fontVariant: ['tabular-nums'] }}
+                className="mt-1.5 text-3xl font-bold text-white"
+              >
                 {formatBdtFromPaisa(summary.totalAvailablePaisa)}
               </Text>
-              <View className="mt-3 flex-row items-center justify-between border-t border-white/20 pt-3">
+              <View className="mt-4 flex-row items-center justify-between border-t border-white/20 pt-3.5">
                 <View>
                   <Text className="text-xs text-brand-light">Opening carry-forward</Text>
-                  <Text className="text-sm font-semibold text-white">
+                  <Text
+                    style={{ fontVariant: ['tabular-nums'] }}
+                    className="mt-0.5 text-sm font-semibold text-white"
+                  >
                     {formatBdtFromPaisa(summary.openingBalancePaisa)}
                   </Text>
                 </View>
@@ -163,23 +155,31 @@ export default function HomeDashboardScreen(): JSX.Element {
                   <Text className="text-xs text-brand-light">
                     Safe daily ({summary.remainingDaysInMonth}d left)
                   </Text>
-                  <Text className="text-sm font-semibold text-white">
+                  <Text
+                    style={{ fontVariant: ['tabular-nums'] }}
+                    className="mt-0.5 text-sm font-semibold text-white"
+                  >
                     {formatBdtFromPaisa(summary.safeDailySpendPaisa)}/day
                   </Text>
                 </View>
               </View>
             </View>
 
-            <View className="mt-3 flex-row gap-3">
+            <View className="mt-3.5 flex-row gap-3">
               <Pressable
                 onPress={() =>
                   router.push({ pathname: '/(tabs)/ledger', params: { type: 'INCOME' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 rounded-xl border border-surface-border bg-surface p-4"
+                className="flex-1 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Text className="text-xs text-ink-muted">Received this month</Text>
-                <Text className="mt-1 text-lg font-bold text-brand">
+                <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                  Received this month
+                </Text>
+                <Text
+                  style={{ fontVariant: ['tabular-nums'] }}
+                  className="mt-1.5 text-lg font-bold text-brand"
+                >
                   +{formatBdtFromPaisa(summary.totalReceivedPaisa)}
                 </Text>
               </Pressable>
@@ -188,10 +188,15 @@ export default function HomeDashboardScreen(): JSX.Element {
                   router.push({ pathname: '/(tabs)/ledger', params: { type: 'EXPENSE' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 rounded-xl border border-surface-border bg-surface p-4"
+                className="flex-1 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Text className="text-xs text-ink-muted">Spent this month</Text>
-                <Text className="mt-1 text-lg font-bold text-danger">
+                <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                  Spent this month
+                </Text>
+                <Text
+                  style={{ fontVariant: ['tabular-nums'] }}
+                  className="mt-1.5 text-lg font-bold text-danger"
+                >
                   -{formatBdtFromPaisa(summary.totalSpentPaisa)}
                 </Text>
               </Pressable>
@@ -203,10 +208,13 @@ export default function HomeDashboardScreen(): JSX.Element {
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'expense' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-surface-border bg-surface px-1.5 py-3.5 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Plus size={14} color="#DC2626" />
-                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                <Plus size={15} color="#DC2626" />
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-semibold text-ink dark:text-slate-100"
+                >
                   Expense
                 </Text>
               </Pressable>
@@ -215,10 +223,13 @@ export default function HomeDashboardScreen(): JSX.Element {
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'income' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-surface-border bg-surface px-1.5 py-3.5 dark:border-slate-800 dark:bg-slate-900"
               >
-                <ArrowDownLeft size={14} color="#059669" />
-                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                <ArrowDownLeft size={15} color="#059669" />
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-semibold text-ink dark:text-slate-100"
+                >
                   Receive
                 </Text>
               </Pressable>
@@ -227,27 +238,35 @@ export default function HomeDashboardScreen(): JSX.Element {
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'transfer' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-surface-border bg-surface px-1.5 py-3.5 dark:border-slate-800 dark:bg-slate-900"
               >
-                <ArrowLeftRight size={14} color="#2563EB" />
-                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                <ArrowLeftRight size={15} color="#2563EB" />
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-semibold text-ink dark:text-slate-100"
+                >
                   Cash-out
                 </Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push('/(tabs)/coach')}
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-surface-border bg-surface px-1.5 py-3.5 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Mic size={14} color="#059669" />
-                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                <Mic size={15} color="#059669" />
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-semibold text-ink dark:text-slate-100"
+                >
                   Voice
                 </Text>
               </Pressable>
             </View>
 
-            <Text className="mt-5 text-xs font-semibold uppercase text-ink-muted">My wallets</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2">
+            <Text className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+              My wallets
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2.5">
               <View className="flex-row gap-2.5">
                 {summary.wallets.map((w) => (
                   <Pressable
@@ -256,10 +275,15 @@ export default function HomeDashboardScreen(): JSX.Element {
                       router.push({ pathname: '/(tabs)/ledger', params: { walletId: w.id } })
                     }
                     accessibilityRole="button"
-                    className="w-36 rounded-xl border border-surface-border bg-surface p-3.5"
+                    className="w-40 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
                   >
-                    <Text className="text-xs text-ink-muted">{w.name}</Text>
-                    <Text className="mt-1 text-base font-bold text-ink">
+                    <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                      {w.name}
+                    </Text>
+                    <Text
+                      style={{ fontVariant: ['tabular-nums'] }}
+                      className="mt-1 text-base font-bold text-ink dark:text-slate-50"
+                    >
                       {formatBdtFromPaisa(w.balancePaisa)}
                     </Text>
                   </Pressable>
@@ -267,23 +291,23 @@ export default function HomeDashboardScreen(): JSX.Element {
               </View>
             </ScrollView>
 
-            <View className="mt-5 flex-row items-center justify-between">
-              <Text className="text-xs font-semibold uppercase text-ink-muted">
+            <View className="mt-6 flex-row items-center justify-between">
+              <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Recent activity
               </Text>
               <Pressable onPress={() => router.push('/(tabs)/ledger')} accessibilityRole="link">
-                <Text className="text-xs font-semibold text-brand">View all</Text>
+                <Text className="text-sm font-semibold text-brand">View all</Text>
               </Pressable>
             </View>
 
             {summary.recentTransactions.length === 0 ? (
-              <View className="mt-2 mb-8 rounded-xl border border-surface-border bg-surface p-4">
-                <Text className="text-sm text-ink-secondary">
+              <View className="mb-8 mt-2.5 rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
+                <Text className="text-sm text-ink-secondary dark:text-slate-400">
                   No transactions yet this month. Add your first entry above.
                 </Text>
               </View>
             ) : (
-              <View className="mt-2 mb-8 gap-2">
+              <View className="mb-8 mt-2.5 gap-2.5">
                 {summary.recentTransactions.map((tx) => (
                   <Pressable
                     key={tx.id}
@@ -294,18 +318,21 @@ export default function HomeDashboardScreen(): JSX.Element {
                       })
                     }
                     accessibilityRole="button"
-                    className="flex-row items-center justify-between rounded-xl border border-surface-border bg-surface px-4 py-3"
+                    className="flex-row items-center justify-between rounded-2xl border border-surface-border bg-surface px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900"
                   >
                     <View className="flex-1 pr-3">
-                      <Text className="text-sm font-semibold text-ink">{tx.description}</Text>
-                      <Text className="text-xs text-ink-muted">
+                      <Text className="text-base font-semibold text-ink dark:text-slate-100">
+                        {tx.description}
+                      </Text>
+                      <Text className="mt-0.5 text-xs text-ink-muted dark:text-slate-400">
                         {tx.walletName}
                         {tx.toWalletName ? ` -> ${tx.toWalletName}` : ''}
                         {tx.categoryName ? ` | ${tx.categoryName}` : ''}
                       </Text>
                     </View>
                     <Text
-                      className={`text-sm font-bold ${
+                      style={{ fontVariant: ['tabular-nums'] }}
+                      className={`text-base font-bold ${
                         tx.type === 'INCOME'
                           ? 'text-brand'
                           : tx.type === 'EXPENSE'

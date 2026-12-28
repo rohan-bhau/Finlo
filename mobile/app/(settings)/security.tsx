@@ -70,27 +70,29 @@ export default function SecuritySettingsScreen(): JSX.Element {
   }
 
   return (
-    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4">
-      <View className="mb-4 flex-row items-center gap-2.5 rounded-xl border border-brand/30 bg-brand-tint p-3.5">
-        <ShieldCheck size={18} color="#059669" />
-        <Text className="flex-1 text-xs font-medium text-brand-dark">
+    <ScrollView className="flex-1 bg-surface-muted px-4 pt-4 dark:bg-slate-950">
+      <View className="mb-4 flex-row items-center gap-2.5 rounded-2xl border border-brand/30 bg-brand-tint p-4 dark:bg-emerald-950">
+        <ShieldCheck size={20} color="#059669" />
+        <Text className="flex-1 text-sm font-medium text-brand-dark dark:text-emerald-300">
           Mandatory 6-digit Email OTP is active for all email/password sign-ins.
         </Text>
       </View>
 
       {feedback ? (
-        <View className="mb-4 rounded-lg border border-brand/30 bg-brand-tint p-3">
-          <Text className="text-sm text-brand-dark">{feedback}</Text>
+        <View className="mb-4 rounded-xl border border-brand/30 bg-brand-tint p-3.5 dark:bg-emerald-950">
+          <Text className="text-sm text-brand-dark dark:text-emerald-300">{feedback}</Text>
         </View>
       ) : null}
       {error ? (
-        <View className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
+        <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
           <Text className="text-sm text-danger">{error}</Text>
         </View>
       ) : null}
 
-      <View className="rounded-xl border border-surface-border bg-surface p-4">
-        <Text className="mb-3 text-sm font-bold text-ink">Change password</Text>
+      <View className="rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+        <Text className="mb-3 text-base font-bold text-ink dark:text-slate-50">
+          Change password
+        </Text>
         <FormInput
           label="Current password"
           value={currentPassword}
@@ -110,19 +112,21 @@ export default function SecuritySettingsScreen(): JSX.Element {
         />
       </View>
 
-      <View className="mt-5 rounded-xl border border-surface-border bg-surface p-4">
-        <Text className="mb-3 text-sm font-bold text-ink">Active sessions ({sessions.length})</Text>
+      <View className="mt-5 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+        <Text className="mb-3 text-base font-bold text-ink dark:text-slate-50">
+          Active sessions ({sessions.length})
+        </Text>
         <View className="gap-2.5">
           {sessions.map((s) => (
             <View
               key={s.id}
-              className="flex-row items-center justify-between rounded-lg border border-surface-border p-3"
+              className="flex-row items-center justify-between rounded-xl border border-surface-border p-3.5 dark:border-slate-800"
             >
               <View className="flex-1 pr-2">
-                <Text className="text-xs font-semibold text-ink">
+                <Text className="text-sm font-semibold text-ink dark:text-slate-100">
                   {s.isCurrent ? 'Current device' : 'Other device'}
                 </Text>
-                <Text className="text-xs text-ink-muted" numberOfLines={1}>
+                <Text className="mt-0.5 text-xs text-ink-muted dark:text-slate-400" numberOfLines={1}>
                   {s.userAgent ?? s.ipAddress ?? 'Session'}
                 </Text>
               </View>
@@ -130,9 +134,9 @@ export default function SecuritySettingsScreen(): JSX.Element {
                 <Pressable
                   onPress={() => void revokeSession(s.id)}
                   accessibilityRole="button"
-                  className="rounded-md border border-danger/30 px-2.5 py-1"
+                  className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-1.5"
                 >
-                  <Text className="text-xs font-medium text-danger">Revoke</Text>
+                  <Text className="text-xs font-semibold text-danger">Revoke</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -151,9 +155,9 @@ export default function SecuritySettingsScreen(): JSX.Element {
         ) : null}
       </View>
 
-      <View className="my-6 rounded-xl border border-danger/30 bg-surface p-4">
-        <Text className="text-sm font-bold text-danger">Danger zone</Text>
-        <Text className="mt-1 mb-3 text-xs text-ink-secondary">
+      <View className="my-6 rounded-2xl border border-danger/30 bg-surface p-4 dark:bg-slate-900">
+        <Text className="text-base font-bold text-danger">Danger zone</Text>
+        <Text className="mb-3 mt-1 text-sm text-ink-secondary dark:text-slate-400">
           Permanently delete your Finlo account and all financial records.
         </Text>
         <FormInput
@@ -166,9 +170,9 @@ export default function SecuritySettingsScreen(): JSX.Element {
           onPress={confirmDeleteAccount}
           disabled={isDeleting}
           accessibilityRole="button"
-          className="h-12 items-center justify-center rounded-lg bg-danger"
+          className="h-12 items-center justify-center rounded-xl bg-danger"
         >
-          <Text className="text-sm font-semibold text-white">Delete account permanently</Text>
+          <Text className="text-base font-semibold text-white">Delete account permanently</Text>
         </Pressable>
       </View>
     </ScrollView>

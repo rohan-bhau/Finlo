@@ -18,6 +18,8 @@ import {
 } from 'expo-audio';
 import { Check, Mic, Send, Square, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type AiActionDraftDto } from '@finlo/shared';
+import { AppHeader } from '../../src/components/AppHeader';
+import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   useAiChatMutation,
   useAiTranscribeMutation,
@@ -40,6 +42,7 @@ const QUICK_PROMPTS = [
 ];
 
 export default function AiCoachScreen(): JSX.Element {
+  const { colors } = useAppTheme();
   const { data: insightRes } = useGetAiInsightsQuery();
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
   const [transcribe, { isLoading: isTranscribing }] = useAiTranscribeMutation();
@@ -157,32 +160,33 @@ export default function AiCoachScreen(): JSX.Element {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
       >
-        <View className="border-b border-surface-border bg-surface px-4 py-3.5">
-          <Text className="text-xl font-bold text-ink">Finance Coach</Text>
-          <Text className="text-xs text-ink-secondary">
-            Chat or speak in Banglish/English. All changes require your confirmation.
-          </Text>
-        </View>
+        <AppHeader
+          title="Finance Coach"
+          subtitle="Banglish / English chat & voice"
+        />
 
-        <ScrollView className="flex-1 px-4 pt-3" keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1 px-4 pt-3.5" keyboardShouldPersistTaps="handled">
           {insights ? (
-            <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
-              <Text className="text-xs font-semibold uppercase text-ink-muted">
+            <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+              <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 {insights.yearMonth} saving insights
               </Text>
               {insights.cashoutFeesPaisa > 0 ? (
-                <Text className="mt-1.5 text-xs font-medium text-ink">
+                <Text className="mt-2 text-sm font-semibold text-ink dark:text-slate-100">
                   Cash-out & ATM charges this month: {formatBdtFromPaisa(insights.cashoutFeesPaisa)}
                 </Text>
               ) : null}
               <View className="mt-2 gap-1.5">
                 {insights.tips.map((tip) => (
-                  <Text key={tip} className="text-xs leading-5 text-ink-secondary">
+                  <Text
+                    key={tip}
+                    className="text-sm leading-5 text-ink-secondary dark:text-slate-300"
+                  >
                     - {tip}
                   </Text>
                 ))}
@@ -197,9 +201,9 @@ export default function AiCoachScreen(): JSX.Element {
                   key={prompt}
                   onPress={() => void handleSend(prompt)}
                   accessibilityRole="button"
-                  className="rounded-full border border-surface-border bg-surface px-3.5 py-2"
+                  className="rounded-full border border-surface-border bg-surface px-4 py-2 dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <Text className="text-xs font-medium text-ink">{prompt}</Text>
+                  <Text className="text-sm font-medium text-ink dark:text-slate-100">{prompt}</Text>
                 </Pressable>
               ))}
             </View>
@@ -318,22 +322,24 @@ export default function AiCoachScreen(): JSX.Element {
           </View>
         </ScrollView>
 
-        <View className="flex-row items-center gap-2 border-t border-surface-border bg-surface px-3 py-2.5">
+        <View className="flex-row items-center gap-2 border-t border-surface-border bg-surface px-3 py-3 dark:border-slate-800 dark:bg-slate-900">
           <Pressable
             onPress={() => void handleToggleRecording()}
             disabled={isTranscribing}
             accessibilityRole="button"
             accessibilityLabel={isRecording ? 'Stop recording' : 'Record voice'}
             className={`h-11 w-11 items-center justify-center rounded-full ${
-              isRecording ? 'bg-danger' : 'bg-surface-muted border border-surface-border'
+              isRecording
+                ? 'bg-danger'
+                : 'border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
             }`}
           >
             {isTranscribing ? (
-              <ActivityIndicator size="small" color="#059669" />
+              <ActivityIndicator size="small" color={colors.brand} />
             ) : isRecording ? (
               <Square size={18} color="#FFFFFF" />
             ) : (
-              <Mic size={19} color="#0F172A" />
+              <Mic size={19} color={colors.ink} />
             )}
           </Pressable>
 
@@ -342,7 +348,7 @@ export default function AiCoachScreen(): JSX.Element {
             onChangeText={setInputText}
             placeholder="Type or record in Banglish..."
             placeholderTextColor="#94A3B8"
-            className="h-11 flex-1 rounded-lg border border-surface-border bg-surface-muted px-3 text-sm text-ink"
+            className="h-11 flex-1 rounded-xl border border-surface-border bg-surface-muted px-3.5 text-base text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
 
           <Pressable
