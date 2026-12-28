@@ -19,6 +19,10 @@ export default function RootHtml({ children }: PropsWithChildren): JSX.Element {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
         <ScrollViewStyleReset />
+        <style>{`
+          * { scrollbar-width: none; -ms-overflow-style: none; }
+          *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+        `}</style>
       </head>
       <body>{children}</body>
     </html>
