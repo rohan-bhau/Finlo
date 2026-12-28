@@ -7,6 +7,7 @@ import { loginVerifyOtpSchema } from '@finlo/shared';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { saveStoredToken } from '../../src/lib/tokenStorage';
+import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch, RootState } from '../../src/store';
 import { useResendOtpMutation, useVerifyLoginOtpMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
@@ -66,14 +67,7 @@ export default function VerifyOtpScreen(): JSX.Element {
       await saveStoredToken(response.data.token);
       dispatch(setAuthenticated(response.data.user));
     } catch (err: unknown) {
-      const message =
-        typeof err === 'object' &&
-        err !== null &&
-        'data' in err &&
-        typeof (err as { data?: { error?: { message?: string } } }).data?.error?.message === 'string'
-          ? (err as { data: { error: { message: string } } }).data.error.message
-          : 'Verification failed. Check the code and try again.';
-      setError(message);
+      setError(extractApiErrorMessage(err, 'Verification failed. Check the code and try again.'));
     }
   }
 

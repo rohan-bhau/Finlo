@@ -1,6 +1,5 @@
 import '../global.css';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Provider, useDispatch, useSelector } from 'react-redux';
@@ -11,11 +10,13 @@ import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
 import { clearStoredToken, getStoredToken } from '../src/lib/tokenStorage';
 import { useAuthGuard } from '../src/hooks/useAuthGuard';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { AnimatedFinloSplash } from '../src/components/AnimatedFinloSplash';
 
 function AuthBootstrapGate(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const status = useSelector((state: RootState) => state.auth.status);
   const [fetchSession] = useLazyGetSessionQuery();
+  const [isSplashDone, setIsSplashDone] = useState(false);
 
   useAuthGuard();
 
@@ -50,18 +51,18 @@ function AuthBootstrapGate(): JSX.Element {
     };
   }, [dispatch, fetchSession]);
 
-  if (status === 'bootstrapping') {
-    return (
-      <View className="flex-1 bg-surface-muted px-6 pt-20">
-        <View className="mb-8 h-10 w-36 rounded-lg bg-surface-border" />
-        <View className="mb-4 h-28 w-full rounded-xl bg-surface-border" />
-        <View className="mb-4 h-12 w-full rounded-lg bg-surface-border" />
-        <View className="h-12 w-full rounded-lg bg-surface-border" />
-      </View>
-    );
+  if (status === 'bootstrapping' || !isSplashDone) {
+    return <AnimatedFinloSplash onAnimationComplete={() => setIsSplashDone(true)} />;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade',
+      }}
+    />
+  );
 }
 
 export default function RootLayout(): JSX.Element {

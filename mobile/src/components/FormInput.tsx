@@ -12,16 +12,25 @@ export function FormInput({
   label,
   error,
   isPassword = false,
+  onFocus,
+  onBlur,
   ...rest
 }: FormInputProps): JSX.Element {
   const [isVisible, setIsVisible] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   return (
     <View className="mb-4">
-      <Text className="mb-1.5 text-sm font-medium text-ink">{label}</Text>
+      <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+        {label}
+      </Text>
       <View
-        className={`flex-row items-center rounded-lg border bg-surface px-3.5 ${
-          error ? 'border-danger' : 'border-surface-border'
+        className={`flex-row items-center rounded-xl border bg-surface px-3.5 ${
+          error
+            ? 'border-danger'
+            : isFocused
+              ? 'border-brand'
+              : 'border-surface-border'
         }`}
       >
         <TextInput
@@ -30,6 +39,14 @@ export function FormInput({
           secureTextEntry={isPassword && !isVisible}
           accessibilityLabel={label}
           accessibilityHint={error}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
           {...rest}
         />
         {isPassword ? (
@@ -40,9 +57,9 @@ export function FormInput({
             accessibilityLabel={isVisible ? 'Hide password' : 'Show password'}
           >
             {isVisible ? (
-              <EyeOff size={20} color="#475569" />
+              <EyeOff size={18} color="#475569" />
             ) : (
-              <Eye size={20} color="#475569" />
+              <Eye size={18} color="#475569" />
             )}
           </Pressable>
         ) : null}

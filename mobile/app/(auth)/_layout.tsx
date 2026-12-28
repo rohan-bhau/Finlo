@@ -5,6 +5,8 @@ export default function AuthLayout(): JSX.Element {
     <Stack
       screenOptions={{
         headerShown: false,
+        animation: 'slide_from_right',
+        animationDuration: 280,
         contentStyle: { backgroundColor: '#F8FAFC' },
       }}
     />
