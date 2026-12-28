@@ -48,7 +48,46 @@ function loadNativeGoogleModule(): GoogleSigninModuleShape | null {
   }
 }
 
+export function consumeWebGoogleIdTokenFromHash(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return null;
+  }
+  const hash = window.location.hash;
+  if (!hash || !hash.includes('id_token=')) {
+    return null;
+  }
+  const params = new URLSearchParams(hash.slice(1));
+  const idToken = params.get('id_token');
+  // Clear token from URL bar immediately
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return idToken && idToken.length > 20 ? idToken : null;
+}
+
 export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult> {
+  const webClientId = mobileEnv.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (!webClientId) {
+      return {
+        idToken: null,
+        cancelled: false,
+        error: 'Google sign-in is not configured for web yet. Sign in with Email + OTP.',
+      };
+    }
+    const redirectUri = window.location.origin;
+    const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    const authUrl =
+      'https://accounts.google.com/o/oauth2/v2/auth' +
+      `?client_id=${encodeURIComponent(webClientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      '&response_type=id_token' +
+      '&scope=openid%20email%20profile' +
+      `&nonce=${encodeURIComponent(nonce)}` +
+      '&prompt=select_account';
+    window.location.assign(authUrl);
+    return { idToken: null, cancelled: true };
+  }
+
   const mod = loadNativeGoogleModule();
   if (!mod) {
     return {
@@ -59,7 +98,6 @@ export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult
     };
   }
 
-  const webClientId = mobileEnv.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
   if (!webClientId) {
     return {
       idToken: null,

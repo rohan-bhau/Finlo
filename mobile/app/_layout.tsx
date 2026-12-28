@@ -7,8 +7,10 @@ import { useColorScheme } from 'nativewind';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { store, type AppDispatch, type RootState } from '../src/store';
-import { useLazyGetSessionQuery } from '../src/store/authApi';
+import { useGoogleNativeLoginMutation, useLazyGetSessionQuery } from '../src/store/authApi';
 import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
+import { consumeWebGoogleIdTokenFromHash } from '../src/lib/googleAuth';
+import { showToast } from '../src/store/toastSlice';
 import { ledgerApi } from '../src/store/ledgerApi';
 import { phase3Api } from '../src/store/phase3Api';
 import {
@@ -21,6 +23,7 @@ import {
   clearStoredToken,
   getStoredToken,
   getStoredUser,
+  saveStoredToken,
   saveStoredUser,
 } from '../src/lib/tokenStorage';
 import { loadLedgerSnapshots } from '../src/lib/ledgerSnapshotCache';
@@ -37,6 +40,7 @@ function AuthBootstrapGate(): JSX.Element {
   const themeMode = useSelector((state: RootState) => state.ui.themeMode);
   const { setColorScheme } = useColorScheme();
   const [fetchSession] = useLazyGetSessionQuery();
+  const [googleNativeLogin] = useGoogleNativeLoginMutation();
   const [isSplashDone, setIsSplashDone] = useState(false);
   const hasBootstrappedRef = useRef(false);
 
@@ -66,6 +70,29 @@ function AuthBootstrapGate(): JSX.Element {
         dispatch(setThemeMode(savedTheme));
         dispatch(setFontScale(savedFontScale));
         setColorScheme(savedTheme);
+      }
+
+      // Complete Web/iPhone PWA Google Sign-In redirect if returning with #id_token=...
+      const webGoogleIdToken = consumeWebGoogleIdTokenFromHash();
+      if (webGoogleIdToken) {
+        try {
+          const authRes = await googleNativeLogin({ idToken: webGoogleIdToken }).unwrap();
+          await Promise.all([
+            saveStoredToken(authRes.data.token),
+            saveStoredUser(authRes.data.user),
+          ]);
+          if (active) {
+            dispatch(setAuthenticated(authRes.data.user));
+            dispatch(showToast({ variant: 'success', message: 'Signed in with Google' }));
+          }
+          return;
+        } catch {
+          if (active) {
+            dispatch(
+              showToast({ variant: 'error', message: 'Google sign-in failed. Please try again.' })
+            );
+          }
+        }
       }
 
       if (!token) {
