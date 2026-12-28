@@ -39,6 +39,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "84ca03aa-9116-4cd3-b82e-a6bcfb63b694"
+      }
+    },
+    "owner": "rohan-bhau"
   }
 }

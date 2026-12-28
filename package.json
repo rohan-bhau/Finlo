@@ -11,6 +11,7 @@
     "zod": "^3.24.2"
   },
   "scripts": {
+    "eas-build-post-install": "npm run build -w @finlo/shared",
     "build": "npm run build -w @finlo/shared && npm run build -w @finlo/server",
     "typecheck": "npm run typecheck -w @finlo/shared && npm run typecheck -w @finlo/server && npm run typecheck -w @finlo/mobile",
     "test": "npm run test -w @finlo/shared && npm run test -w @finlo/server",
