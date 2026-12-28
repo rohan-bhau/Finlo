@@ -10,6 +10,7 @@ import { useLazyGetSessionQuery } from '../src/store/authApi';
 import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
 import { clearStoredToken, getStoredToken } from '../src/lib/tokenStorage';
 import { useAuthGuard } from '../src/hooks/useAuthGuard';
+import { ErrorBoundary } from '../src/components/ErrorBoundary';
 
 function AuthBootstrapGate(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
@@ -66,10 +67,12 @@ function AuthBootstrapGate(): JSX.Element {
 export default function RootLayout(): JSX.Element {
   return (
     <SafeAreaProvider>
-      <Provider store={store}>
-        <StatusBar style="dark" />
-        <AuthBootstrapGate />
-      </Provider>
+      <ErrorBoundary>
+        <Provider store={store}>
+          <StatusBar style="dark" />
+          <AuthBootstrapGate />
+        </Provider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
