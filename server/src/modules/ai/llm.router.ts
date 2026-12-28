@@ -30,10 +30,22 @@ function getConfiguredProviders(): ProviderConfig[] {
 
   if (env.GROQ_API_KEY) {
     providers.push({
-      name: 'groq',
+      name: 'groq-120b',
       url: 'https://api.groq.com/openai/v1/chat/completions',
       apiKey: env.GROQ_API_KEY,
-      model: 'llama-3.3-70b-versatile',
+      model: 'openai/gpt-oss-120b',
+    });
+    providers.push({
+      name: 'groq-qwen',
+      url: 'https://api.groq.com/openai/v1/chat/completions',
+      apiKey: env.GROQ_API_KEY,
+      model: 'qwen/qwen3.8-27b',
+    });
+    providers.push({
+      name: 'groq-20b',
+      url: 'https://api.groq.com/openai/v1/chat/completions',
+      apiKey: env.GROQ_API_KEY,
+      model: 'openai/gpt-oss-20b',
     });
   }
 
@@ -93,12 +105,15 @@ export async function callFreeLlmRouter(
           model: provider.model,
           messages,
           temperature: 0.65,
-          response_format: { type: 'json_object' },
         }),
       });
 
       if (!response.ok) {
-        logger.warn({ provider: provider.name, status: response.status }, 'LLM provider failed');
+        const errBody = await response.text().catch(() => '');
+        logger.warn(
+          { provider: provider.name, status: response.status, errBody: errBody.slice(0, 240) },
+          'LLM provider failed'
+        );
         lastError = new Error(`Provider ${provider.name} returned ${response.status}`);
         continue;
       }

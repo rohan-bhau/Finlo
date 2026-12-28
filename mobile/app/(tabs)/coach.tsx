@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -17,7 +19,7 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { Check, Mic, Send, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Mic, Send, Sparkles, Trash2, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type AiActionDraftDto } from '@finlo/shared';
 import { AppHeader } from '../../src/components/AppHeader';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -37,6 +39,7 @@ interface ChatBubble {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  timestamp: string;
   drafts?: AiActionDraftDto[];
 }
 
@@ -73,7 +76,6 @@ function normalizeLocalUri(uri: string): string {
   return `file://${uri}`;
 }
 
-// Read local recording as base64 using Expo's native FileSystem on mobile (avoids RN FormData & XHR file:// bugs)
 async function readAudioAsBase64(rawUri: string): Promise<string> {
   const uri = normalizeLocalUri(rawUri);
   if (Platform.OS === 'web') {
@@ -116,6 +118,117 @@ function formatDuration(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+function formatNowTime(): string {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+interface InlineSegment {
+  text: string;
+  url?: string;
+  bold?: boolean;
+}
+
+function parseInlineSegments(line: string): InlineSegment[] {
+  const tokenRegex =
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|(https?:\/\/[^\s),]+)/g;
+  const segments: InlineSegment[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null = tokenRegex.exec(line);
+
+  while (match !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ text: line.slice(lastIndex, match.index) });
+    }
+    if (match[1] && match[2]) {
+      segments.push({ text: match[1], url: match[2] });
+    } else if (match[3]) {
+      segments.push({ text: match[3], bold: true });
+    } else if (match[4]) {
+      segments.push({ text: match[4], url: match[4] });
+    }
+    lastIndex = tokenRegex.lastIndex;
+    match = tokenRegex.exec(line);
+  }
+
+  if (lastIndex < line.length) {
+    segments.push({ text: line.slice(lastIndex) });
+  }
+
+  return segments;
+}
+
+function RichChatText({
+  content,
+  isUser,
+  fontSize,
+  lineHeight,
+}: {
+  content: string;
+  isUser: boolean;
+  fontSize: number;
+  lineHeight: number;
+}): JSX.Element {
+  const lines = content.split(/\r?\n/);
+
+  return (
+    <View className="gap-1.5">
+      {lines.map((rawLine, lineIdx) => {
+        const trimmed = rawLine.trim();
+        if (!trimmed) {
+          return <View key={lineIdx} className="h-1" />;
+        }
+
+        const isBullet = /^[-•*]\s+/.test(trimmed);
+        const cleanLine = isBullet ? trimmed.replace(/^[-•*]\s+/, '') : rawLine;
+        const segments = parseInlineSegments(cleanLine);
+
+        const renderedText = (
+          <Text
+            style={{ fontSize, lineHeight }}
+            className={isUser ? 'text-white' : 'text-ink dark:text-slate-100'}
+          >
+            {segments.map((seg, idx) =>
+              seg.url ? (
+                <Text
+                  key={`${seg.url}-${idx}`}
+                  onPress={() => void Linking.openURL(seg.url!)}
+                  className={
+                    isUser
+                      ? 'font-semibold text-white underline'
+                      : 'font-semibold text-brand underline dark:text-emerald-400'
+                  }
+                >
+                  {seg.text}
+                </Text>
+              ) : seg.bold ? (
+                <Text key={idx} className="font-bold">
+                  {seg.text}
+                </Text>
+              ) : (
+                <Text key={idx}>{seg.text}</Text>
+              )
+            )}
+          </Text>
+        );
+
+        if (isBullet) {
+          return (
+            <View key={lineIdx} className="flex-row items-start gap-2 pl-0.5">
+              <View
+                style={{ marginTop: Math.round(lineHeight / 2) - 3 }}
+                className={`h-1.5 w-1.5 rounded-full ${isUser ? 'bg-white/80' : 'bg-brand'}`}
+              />
+              <View className="flex-1">{renderedText}</View>
+            </View>
+          );
+        }
+
+        return <View key={lineIdx}>{renderedText}</View>;
+      })}
+    </View>
+  );
+}
+
 const QUICK_PROMPTS = [
   'Ei masher summary dao',
   'Kivabe ei mashe 2000 taka save korbo?',
@@ -128,6 +241,8 @@ export default function AiCoachScreen(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const { colors } = useAppTheme();
   const { fs } = useFontScale();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
   const { data: insightRes } = useGetAiInsightsQuery();
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
   const [transcribe, { isLoading: isTranscribingApi }] = useAiTranscribeMutation();
@@ -141,11 +256,25 @@ export default function AiCoachScreen(): JSX.Element {
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [waveTick, setWaveTick] = useState(0);
+  const [showInsights, setShowInsights] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draftStates, setDraftStates] = useState<Record<string, 'CONFIRMED' | 'CANCELLED'>>({});
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const insights = insightRes?.data;
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    return () => showSub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    }
+  }, [messages.length, isThinking]);
 
   useEffect(() => {
     if (!isRecording) {
@@ -170,11 +299,13 @@ export default function AiCoachScreen(): JSX.Element {
 
     setError(null);
     setInputText('');
+    setShowInsights(false);
 
     const userBubble: ChatBubble = {
       id: `u-${Date.now()}`,
       role: 'user',
       content: text,
+      timestamp: formatNowTime(),
     };
 
     const history = messages.slice(-6).map((m) => ({ role: m.role, content: m.content }));
@@ -188,6 +319,7 @@ export default function AiCoachScreen(): JSX.Element {
           id: `a-${Date.now()}`,
           role: 'assistant',
           content: res.data.reply,
+          timestamp: formatNowTime(),
           drafts: res.data.drafts,
         },
       ]);
@@ -302,88 +434,134 @@ export default function AiCoachScreen(): JSX.Element {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <AppHeader title="Finance Coach" subtitle="Banglish / English chat & voice" />
+
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
         className="flex-1"
       >
-        <AppHeader title="Finance Coach" subtitle="Banglish / English chat & voice" />
-
-        <ScrollView className="flex-1 px-4 pt-3.5" keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          className="flex-1 px-4 pt-3"
+          contentContainerStyle={{ paddingBottom: 18, flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
           {insights ? (
-            <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
-              <Text
-                style={{ fontSize: fs(12) }}
-                className="font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400"
+            <View className="mb-3 rounded-2xl border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900">
+              <Pressable
+                onPress={() => setShowInsights((prev) => !prev)}
+                accessibilityRole="button"
+                className="flex-row items-center justify-between px-4 py-3"
               >
-                {insights.yearMonth} saving insights
-              </Text>
-              {insights.cashoutFeesPaisa > 0 ? (
-                <Text
-                  style={{ fontSize: fs(15) }}
-                  className="mt-2 font-semibold text-ink dark:text-slate-100"
-                >
-                  Cash-out & ATM charges this month: {formatBdtFromPaisa(insights.cashoutFeesPaisa)}
-                </Text>
-              ) : null}
-              <View className="mt-2 gap-1.5">
-                {insights.tips.map((tip) => (
+                <View className="flex-row items-center gap-2">
+                  <Sparkles size={16} color={colors.brand} />
                   <Text
-                    key={tip}
-                    style={{ fontSize: fs(15), lineHeight: fs(22) }}
-                    className="text-ink-secondary dark:text-slate-300"
+                    style={{ fontSize: fs(13) }}
+                    className="font-semibold text-ink dark:text-slate-100"
                   >
-                    - {tip}
+                    {insights.yearMonth} saving insights
                   </Text>
+                </View>
+                {showInsights ? (
+                  <ChevronUp size={18} color={colors.inkMuted} />
+                ) : (
+                  <ChevronDown size={18} color={colors.inkMuted} />
+                )}
+              </Pressable>
+
+              {showInsights ? (
+                <View className="border-t border-surface-border px-4 pb-3.5 pt-2.5 dark:border-slate-800">
+                  {insights.cashoutFeesPaisa > 0 ? (
+                    <Text
+                      style={{ fontSize: fs(14) }}
+                      className="mb-1.5 font-semibold text-ink dark:text-slate-100"
+                    >
+                      Cash-out & ATM fees: {formatBdtFromPaisa(insights.cashoutFeesPaisa)}
+                    </Text>
+                  ) : null}
+                  <View className="gap-1.5">
+                    {insights.tips.map((tip) => (
+                      <Text
+                        key={tip}
+                        style={{ fontSize: fs(14), lineHeight: fs(21) }}
+                        className="text-ink-secondary dark:text-slate-300"
+                      >
+                        - {tip}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {messages.length === 0 ? (
+            <View className="mb-4 mt-2">
+              <Text
+                style={{ fontSize: fs(13) }}
+                className="mb-2.5 font-medium text-ink-muted dark:text-slate-400"
+              >
+                Try asking:
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <Pressable
+                    key={prompt}
+                    onPress={() => void handleSend(prompt)}
+                    accessibilityRole="button"
+                    className="rounded-2xl border border-surface-border bg-surface px-3.5 py-2.5 active:bg-surface-muted dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <Text
+                      style={{ fontSize: fs(14) }}
+                      className="font-medium text-ink dark:text-slate-100"
+                    >
+                      {prompt}
+                    </Text>
+                  </Pressable>
                 ))}
               </View>
             </View>
           ) : null}
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-            <View className="flex-row gap-2">
-              {QUICK_PROMPTS.map((prompt) => (
-                <Pressable
-                  key={prompt}
-                  onPress={() => void handleSend(prompt)}
-                  accessibilityRole="button"
-                  className="rounded-full border border-surface-border bg-surface px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900"
-                >
-                  <Text
-                    style={{ fontSize: fs(14) }}
-                    className="font-medium text-ink dark:text-slate-100"
-                  >
-                    {prompt}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
-
           {error ? (
-            <View className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
+            <View className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3">
               <Text style={{ fontSize: fs(14) }} className="text-danger">
                 {error}
               </Text>
             </View>
           ) : null}
 
-          <View className="gap-3 pb-6">
+          <View className="gap-4">
             {messages.map((msg) => (
               <View key={msg.id} className={msg.role === 'user' ? 'items-end' : 'items-start'}>
+                {msg.role === 'assistant' ? (
+                  <View className="mb-1.5 flex-row items-center gap-1.5 pl-0.5">
+                    <View className="h-5 w-5 items-center justify-center rounded-full bg-brand-tint dark:bg-emerald-950">
+                      <Sparkles size={11} color={colors.brand} />
+                    </View>
+                    <Text className="text-xs font-semibold text-ink-secondary dark:text-slate-400">
+                      Finlo Coach
+                    </Text>
+                  </View>
+                ) : null}
                 <View
-                  className={`max-w-[88%] rounded-2xl px-4 py-3 ${
+                  className={`max-w-[88%] px-4 py-3.5 ${
                     msg.role === 'user'
-                      ? 'bg-brand'
-                      : 'border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
+                      ? 'rounded-2xl rounded-br-sm bg-brand'
+                      : 'rounded-2xl rounded-tl-sm border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                   }`}
                 >
-                  <Text
-                    style={{ fontSize: fs(15), lineHeight: fs(22) }}
-                    className={msg.role === 'user' ? 'text-white' : 'text-ink dark:text-slate-100'}
-                  >
-                    {msg.content}
-                  </Text>
+                  <RichChatText
+                    content={msg.content}
+                    isUser={msg.role === 'user'}
+                    fontSize={fs(15)}
+                    lineHeight={fs(23)}
+                  />
                 </View>
+                <Text className="mt-1 px-1 text-[11px] text-ink-muted dark:text-slate-500">
+                  {msg.timestamp}
+                </Text>
 
                 {msg.drafts && msg.drafts.length > 0 ? (
                   <View className="mt-2 w-full gap-2">
@@ -492,21 +670,23 @@ export default function AiCoachScreen(): JSX.Element {
             ))}
 
             {isThinking ? (
-              <View className="flex-row items-center gap-2 py-2">
-                <ActivityIndicator size="small" color={colors.brand} />
-                <Text
-                  style={{ fontSize: fs(14) }}
-                  className="text-ink-muted dark:text-slate-400"
-                >
-                  Analyzing your ledger...
-                </Text>
+              <View className="items-start">
+                <View className="flex-row items-center gap-2 rounded-2xl rounded-bl-sm border border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                  <ActivityIndicator size="small" color={colors.brand} />
+                  <Text
+                    style={{ fontSize: fs(14) }}
+                    className="text-ink-muted dark:text-slate-400"
+                  >
+                    Thinking...
+                  </Text>
+                </View>
               </View>
             ) : null}
           </View>
         </ScrollView>
 
         {isRecording ? (
-          <View className="flex-row items-center gap-3 border-t border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <View className="flex-row items-center gap-2.5 border-t border-surface-border bg-surface px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <Pressable
               onPress={() => void handleCancelRecording()}
               accessibilityRole="button"
@@ -516,7 +696,7 @@ export default function AiCoachScreen(): JSX.Element {
               <Trash2 size={19} color={colors.danger} />
             </Pressable>
 
-            <View className="flex-1 flex-row items-center justify-between rounded-2xl border border-brand/30 bg-surface-muted px-3.5 py-2.5 dark:border-emerald-900 dark:bg-slate-800">
+            <View className="flex-1 flex-row items-center justify-between rounded-full border border-brand/30 bg-surface-muted px-4 py-2.5 dark:border-emerald-900 dark:bg-slate-800">
               <View className="flex-row items-center gap-2">
                 <View
                   style={{ opacity: waveTick % 2 === 0 ? 1 : 0.35 }}
@@ -555,36 +735,39 @@ export default function AiCoachScreen(): JSX.Element {
             </Pressable>
           </View>
         ) : (
-          <View className="flex-row items-center gap-2 border-t border-surface-border bg-surface px-3 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <View className="flex-row items-end gap-2 border-t border-surface-border bg-surface px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <Pressable
               onPress={() => void handleStartRecording()}
               disabled={isTranscribing}
               accessibilityRole="button"
               accessibilityLabel="Record voice"
-              className="h-11 w-11 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
+              className="mb-0.5 h-11 w-11 items-center justify-center rounded-full bg-surface-muted dark:bg-slate-800"
             >
               {isTranscribing ? (
                 <ActivityIndicator size="small" color={colors.brand} />
               ) : (
-                <Mic size={19} color={colors.ink} />
+                <Mic size={20} color={colors.brand} />
               )}
             </Pressable>
 
-            <TextInput
-              value={inputText}
-              onChangeText={setInputText}
-              placeholder={isTranscribing ? 'Transcribing voice...' : 'Type or record in Banglish...'}
-              placeholderTextColor="#94A3B8"
-              style={{ fontSize: fs(15) }}
-              className="h-11 flex-1 rounded-xl border border-surface-border bg-surface-muted px-3.5 text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
+            <View className="max-h-28 min-h-[44px] flex-1 justify-center rounded-3xl border border-surface-border bg-surface-muted px-4 py-2 dark:border-slate-700 dark:bg-slate-800">
+              <TextInput
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder={isTranscribing ? 'Transcribing voice...' : 'Message Finlo Coach...'}
+                placeholderTextColor="#94A3B8"
+                multiline
+                style={{ fontSize: fs(15), maxHeight: 90 }}
+                className="text-ink dark:text-slate-100"
+              />
+            </View>
 
             <Pressable
               onPress={() => void handleSend()}
               disabled={!inputText.trim() || isThinking}
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              className={`h-11 w-11 items-center justify-center rounded-full ${
+              className={`mb-0.5 h-11 w-11 items-center justify-center rounded-full ${
                 inputText.trim() && !isThinking ? 'bg-brand' : 'bg-brand/40'
               }`}
             >

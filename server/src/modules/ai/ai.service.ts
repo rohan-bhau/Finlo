@@ -42,8 +42,11 @@ function buildSystemPrompt(contextJson: string): string {
   return [
     'You are the Finlo Personal Finance Coach — a smart, friendly, human-like finance buddy for a user in Bangladesh (currency: BDT; 1 BDT = 100 paisa).',
     'CONVERSATION STYLE:',
-    '- Reply naturally like a thoughtful human friend in the exact language the user uses (Banglish, Bangla, or English).',
+    '- Reply naturally like a thoughtful human friend in the EXACT language the user uses (if they write Banglish, reply in natural Banglish; if English, reply in English).',
     '- Answer the user’s specific question directly. NEVER repeat a canned monthly summary unless they actually asked for a summary.',
+    '- Format replies cleanly so they are easy to scan: use short paragraphs, **bold** for key BDT amounts or highlights, and concise "- " bullet points when listing multiple items.',
+    '- When proposing an action in "proposedActions", tell the user to tap "Confirm & save" below (do not say it is already saved).',
+    '- If ADDITIONAL_CONTEXT has creator info and the user asks who made/built Finlo, follow this natural style: "Finlo was created by <name>, who is a <role and location from ADDITIONAL_CONTEXT>. If you are interested, you can check out his [GitHub](url) and [Portfolio](url)..." (include LinkedIn if present; share phone ONLY if explicitly asked).',
     '- Vary your phrasing naturally based on the conversation history; keep replies concise, warm, and genuinely helpful.',
     '- Never guess or fabricate numbers. Every BDT amount, wallet balance, or transaction detail you mention MUST come accurately from USER_CONTEXT.',
     'STRICT SECURITY RULES:',
@@ -119,8 +122,8 @@ async function createValidatedDraft(
 
     const source = action.incomeSourceId
       ? await prisma.incomeSource.findFirst({
-          where: { id: action.incomeSourceId, userId, isArchived: false },
-        })
+        where: { id: action.incomeSourceId, userId, isArchived: false },
+      })
       : null;
 
     const summary: StoredDraftSummary = {
@@ -492,31 +495,55 @@ export async function processAiChat(
     };
   }
 
-  let parsedJson: unknown;
+  let parsedJson: unknown = null;
   try {
     parsedJson = JSON.parse(content);
   } catch {
+    const startIdx = content.indexOf('{');
+    const endIdx = content.lastIndexOf('}');
+    if (startIdx !== -1 && endIdx > startIdx) {
+      try {
+        parsedJson = JSON.parse(content.slice(startIdx, endIdx + 1));
+      } catch {
+        parsedJson = null;
+      }
+    }
+  }
+
+  if (!parsedJson || typeof parsedJson !== 'object') {
     return {
-      reply: content.slice(0, 1500),
+      reply: content.slice(0, 1800),
       providerUsed,
       drafts: [],
     };
   }
 
   const validated = aiStructuredModelOutputSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    const fallbackReply =
-      typeof parsedJson === 'object' &&
-      parsedJson !== null &&
-      'reply' in parsedJson &&
-      typeof (parsedJson as { reply?: unknown }).reply === 'string'
-        ? (parsedJson as { reply: string }).reply
-        : 'Could not structure that action safely. Please rephrase with exact amount and wallet.';
-    return { reply: fallbackReply, providerUsed, drafts: [] };
+  let replyText = '';
+  const validActions: AiProposedAction[] = [];
+
+  if (validated.success) {
+    replyText = validated.data.reply;
+    validActions.push(...validated.data.proposedActions);
+  } else {
+    const rawObj = parsedJson as { reply?: unknown; proposedActions?: unknown };
+    replyText =
+      typeof rawObj.reply === 'string' && rawObj.reply.trim().length > 0
+        ? rawObj.reply.trim()
+        : content.slice(0, 1800);
+
+    if (Array.isArray(rawObj.proposedActions)) {
+      for (const item of rawObj.proposedActions.slice(0, 3)) {
+        const parsedAction = aiProposedActionSchema.safeParse(item);
+        if (parsedAction.success) {
+          validActions.push(parsedAction.data);
+        }
+      }
+    }
   }
 
   const drafts: AiActionDraftDto[] = [];
-  for (const proposed of validated.data.proposedActions) {
+  for (const proposed of validActions) {
     const created = await createValidatedDraft(userId, proposed);
     if (created) {
       drafts.push(created);
@@ -524,7 +551,7 @@ export async function processAiChat(
   }
 
   return {
-    reply: validated.data.reply,
+    reply: replyText,
     providerUsed,
     drafts,
   };
