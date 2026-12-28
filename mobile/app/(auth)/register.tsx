@@ -85,77 +85,73 @@ export default function RegisterScreen(): JSX.Element {
           keyboardShouldPersistTaps="handled"
           className="px-6 py-8"
         >
-          <Animated.View
-            entering={FadeInDown.duration(360).springify().damping(18)}
-            className="mb-6"
-          >
-            <FinloLogo size={42} showWordmark={false} />
-            <Text className="mt-4 text-2xl font-bold tracking-tight text-ink">
-              Create your account
-            </Text>
-            <Text className="mt-1 text-sm text-ink-secondary">
-              Start organizing your Cash, bKash, and Bank balances.
-            </Text>
-          </Animated.View>
-
-          {serverError ? (
-            <Animated.View
-              entering={FadeInDown.duration(220)}
-              className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5"
-            >
-              <Text className="text-xs font-medium text-danger">{serverError}</Text>
-            </Animated.View>
-          ) : null}
-
-          <Animated.View
-            entering={FadeInDown.delay(80).duration(380).springify().damping(18)}
-            className="rounded-2xl border border-surface-border bg-surface p-5"
-          >
-            <FormInput
-              label="Full name"
-              value={name}
-              onChangeText={setName}
-              placeholder="John Doe"
-              autoComplete="name"
-              error={fieldErrors.name}
-            />
-
-            <FormInput
-              label="Email"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              error={fieldErrors.email}
-            />
-
-            <FormInput
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Min 8 chars with letters & numbers"
-              isPassword
-              error={fieldErrors.password}
-            />
-
-            <View className="mt-1">
-              <PrimaryButton
-                label="Create account"
-                isLoading={isLoading}
-                onPress={() => void handleRegister()}
-              />
+          <Animated.View entering={FadeInDown.duration(360).springify().damping(18)}>
+            <View className="mb-6">
+              <FinloLogo size={42} showWordmark={false} />
+              <Text className="mt-4 text-2xl font-bold tracking-tight text-ink">
+                Create your account
+              </Text>
+              <Text className="mt-1 text-sm text-ink-secondary">
+                Start organizing your Cash, bKash, and Bank balances.
+              </Text>
             </View>
           </Animated.View>
 
-          <Animated.View
-            entering={FadeInUp.delay(160).duration(360)}
-            className="my-5 flex-row items-center"
-          >
-            <View className="h-px flex-1 bg-surface-border" />
-            <Text className="mx-3 text-xs font-medium text-ink-muted">or continue with</Text>
-            <View className="h-px flex-1 bg-surface-border" />
+          {serverError ? (
+            <Animated.View entering={FadeInDown.duration(220)}>
+              <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
+                <Text className="text-xs font-medium text-danger">{serverError}</Text>
+              </View>
+            </Animated.View>
+          ) : null}
+
+          <Animated.View entering={FadeInDown.delay(80).duration(380).springify().damping(18)}>
+            <View className="rounded-2xl border border-surface-border bg-surface p-5">
+              <FormInput
+                label="Full name"
+                value={name}
+                onChangeText={setName}
+                placeholder="John Doe"
+                autoComplete="name"
+                error={fieldErrors.name}
+              />
+
+              <FormInput
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                error={fieldErrors.email}
+              />
+
+              <FormInput
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Min 8 chars with letters & numbers"
+                isPassword
+                error={fieldErrors.password}
+              />
+
+              <View className="mt-1">
+                <PrimaryButton
+                  label="Create account"
+                  isLoading={isLoading}
+                  onPress={() => void handleRegister()}
+                />
+              </View>
+            </View>
+          </Animated.View>
+
+          <Animated.View entering={FadeInUp.delay(160).duration(360)}>
+            <View className="my-6 flex-row items-center">
+              <View className="h-px flex-1 bg-surface-border" />
+              <Text className="mx-3 text-xs font-medium text-ink-muted">or continue with</Text>
+              <View className="h-px flex-1 bg-surface-border" />
+            </View>
           </Animated.View>
 
           <Animated.View entering={FadeInUp.delay(210).duration(360)}>
@@ -166,16 +162,15 @@ export default function RegisterScreen(): JSX.Element {
             />
           </Animated.View>
 
-          <Animated.View
-            entering={FadeInUp.delay(260).duration(360)}
-            className="mt-7 flex-row justify-center gap-1"
-          >
-            <Text className="text-sm text-ink-secondary">Already have an account?</Text>
-            <Link href="/(auth)/login" asChild>
-              <Pressable accessibilityRole="link">
-                <Text className="text-sm font-semibold text-brand">Sign in</Text>
-              </Pressable>
-            </Link>
+          <Animated.View entering={FadeInUp.delay(260).duration(360)}>
+            <View className="mt-7 flex-row items-center justify-center gap-1">
+              <Text className="text-sm text-ink-secondary">Already have an account?</Text>
+              <Link href="/(auth)/login" asChild>
+                <Pressable accessibilityRole="link">
+                  <Text className="text-sm font-semibold text-brand">Sign in</Text>
+                </Pressable>
+              </Link>
+            </View>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
