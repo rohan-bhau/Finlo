@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import { mobileEnv } from '../config/env';
 
 export interface NativeGoogleSignInResult {
@@ -30,8 +30,13 @@ function loadNativeGoogleModule(): GoogleSigninModuleShape | null {
   if (Platform.OS === 'web') {
     return null;
   }
+
+  // Check with non-throwing TurboModuleRegistry.get first so Expo Go never triggers a RedBox
+  if (!TurboModuleRegistry.get('RNGoogleSignin')) {
+    return null;
+  }
+
   try {
-    // Dynamic require prevents Expo Go from crashing when native module is not bundled
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('@react-native-google-signin/google-signin') as GoogleSigninModuleShape;
     if (!mod?.GoogleSignin?.signIn) {
