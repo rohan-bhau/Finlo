@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,13 +17,13 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { Check, Mic, Send, Square, X } from 'lucide-react-native';
+import { Check, Mic, Send, Trash2, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type AiActionDraftDto } from '@finlo/shared';
 import { AppHeader } from '../../src/components/AppHeader';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { useFontScale } from '../../src/hooks/useFontScale';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch } from '../../src/store';
-import { showToast } from '../../src/store/toastSlice';
 import {
   useAiChatMutation,
   useAiTranscribeMutation,
@@ -31,6 +31,7 @@ import {
   useConfirmAiDraftMutation,
   useGetAiInsightsQuery,
 } from '../../src/store/aiApi';
+import { showToast } from '../../src/store/toastSlice';
 
 interface ChatBubble {
   id: string;
@@ -59,15 +60,45 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return parts.join('');
 }
 
+// XHR reliably reads local file:// URIs on Android React Native where fetch() can fail
+function readAudioUriAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
+  if (Platform.OS === 'web') {
+    return fetch(uri).then((r) => r.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', uri, true);
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = () => {
+      if (xhr.response instanceof ArrayBuffer) {
+        resolve(xhr.response);
+      } else {
+        reject(new Error('Empty audio buffer'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Failed to read local recording'));
+    xhr.send();
+  });
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
 const QUICK_PROMPTS = [
   'Ei masher summary dao',
   'Kivabe ei mashe 2000 taka save korbo?',
   'Cash-out charge koto gelo?',
 ];
 
+const WAVE_BAR_COUNT = 16;
+
 export default function AiCoachScreen(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const { colors } = useAppTheme();
+  const { fs } = useFontScale();
   const { data: insightRes } = useGetAiInsightsQuery();
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
   const [transcribe, { isLoading: isTranscribing }] = useAiTranscribeMutation();
@@ -77,11 +108,30 @@ export default function AiCoachScreen(): JSX.Element {
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [waveTick, setWaveTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [draftStates, setDraftStates] = useState<Record<string, 'CONFIRMED' | 'CANCELLED'>>({});
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const insights = insightRes?.data;
+
+  useEffect(() => {
+    if (!isRecording) {
+      setRecordSeconds(0);
+      return;
+    }
+    const secTimer = setInterval(() => {
+      setRecordSeconds((prev) => prev + 1);
+    }, 1000);
+    const waveTimer = setInterval(() => {
+      setWaveTick((prev) => prev + 1);
+    }, 130);
+    return () => {
+      clearInterval(secTimer);
+      clearInterval(waveTimer);
+    };
+  }, [isRecording]);
 
   async function handleSend(overrideText?: string): Promise<void> {
     const text = (overrideText ?? inputText).trim();
@@ -117,49 +167,14 @@ export default function AiCoachScreen(): JSX.Element {
     }
   }
 
-  async function handleToggleRecording(): Promise<void> {
+  async function handleStartRecording(): Promise<void> {
     setError(null);
-
-    if (isRecording) {
-      setIsRecording(false);
-      try {
-        await audioRecorder.stop();
-        const uri = audioRecorder.uri;
-        if (!uri) {
-          dispatch(showToast({ variant: 'error', message: 'No audio was recorded.' }));
-          return;
-        }
-
-        const fileResp = await fetch(uri);
-        const arrayBuf = await fileResp.arrayBuffer();
-        if (arrayBuf.byteLength === 0) {
-          dispatch(showToast({ variant: 'error', message: 'Recording was empty. Hold a bit longer.' }));
-          return;
-        }
-
-        const base64 = arrayBufferToBase64(arrayBuf);
-        const res = await transcribe({ audioBase64: base64, mimeType: 'audio/m4a' }).unwrap();
-        if (res.data.transcript) {
-          setInputText((prev) => (prev ? `${prev} ${res.data.transcript}` : res.data.transcript));
-          dispatch(showToast({ variant: 'success', message: 'Voice transcribed' }));
-        } else {
-          dispatch(showToast({ variant: 'info', message: 'Could not hear speech clearly.' }));
-        }
-      } catch (err: unknown) {
-        const msg = extractApiErrorMessage(
-          err,
-          'Could not transcribe voice clip. Ensure GROQ_API_KEY is set in server/.env.'
-        );
-        setError(msg);
-        dispatch(showToast({ variant: 'error', message: msg }));
-      }
-      return;
-    }
-
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        setError('Microphone permission is required for voice entry.');
+        const msg = 'Microphone permission is required for voice entry.';
+        setError(msg);
+        dispatch(showToast({ variant: 'error', message: msg }));
         return;
       }
       await setAudioModeAsync({
@@ -170,7 +185,56 @@ export default function AiCoachScreen(): JSX.Element {
       audioRecorder.record();
       setIsRecording(true);
     } catch {
-      setError('Unable to start audio recording.');
+      const msg = 'Unable to start audio recording on this device.';
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
+    }
+  }
+
+  async function handleCancelRecording(): Promise<void> {
+    setIsRecording(false);
+    try {
+      await audioRecorder.stop();
+    } catch {
+      // Ignore cleanup error
+    }
+    dispatch(showToast({ variant: 'info', message: 'Recording discarded' }));
+  }
+
+  async function handleFinishRecording(): Promise<void> {
+    setIsRecording(false);
+    setError(null);
+    try {
+      await audioRecorder.stop();
+      const status = audioRecorder.getStatus();
+      const uri = audioRecorder.uri ?? status?.url;
+      if (!uri) {
+        dispatch(showToast({ variant: 'error', message: 'No audio file was captured.' }));
+        return;
+      }
+
+      const arrayBuf = await readAudioUriAsArrayBuffer(uri);
+      if (arrayBuf.byteLength < 500) {
+        dispatch(showToast({ variant: 'error', message: 'Recording too short. Speak for 2+ seconds.' }));
+        return;
+      }
+
+      const base64 = arrayBufferToBase64(arrayBuf);
+      const mimeType = uri.toLowerCase().endsWith('.webm') ? 'audio/webm' : 'audio/m4a';
+      const res = await transcribe({ audioBase64: base64, mimeType }).unwrap();
+      if (res.data.transcript) {
+        setInputText((prev) => (prev ? `${prev} ${res.data.transcript}` : res.data.transcript));
+        dispatch(showToast({ variant: 'success', message: 'Voice transcribed' }));
+      } else {
+        dispatch(showToast({ variant: 'info', message: 'Could not hear speech clearly.' }));
+      }
+    } catch (err: unknown) {
+      const msg = extractApiErrorMessage(
+        err,
+        'Voice transcription failed. Make sure GROQ_API_KEY is set in server/.env.'
+      );
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -205,19 +269,22 @@ export default function AiCoachScreen(): JSX.Element {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
       >
-        <AppHeader
-          title="Finance Coach"
-          subtitle="Banglish / English chat & voice"
-        />
+        <AppHeader title="Finance Coach" subtitle="Banglish / English chat & voice" />
 
         <ScrollView className="flex-1 px-4 pt-3.5" keyboardShouldPersistTaps="handled">
           {insights ? (
             <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+              <Text
+                style={{ fontSize: fs(12) }}
+                className="font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400"
+              >
                 {insights.yearMonth} saving insights
               </Text>
               {insights.cashoutFeesPaisa > 0 ? (
-                <Text className="mt-2 text-sm font-semibold text-ink dark:text-slate-100">
+                <Text
+                  style={{ fontSize: fs(15) }}
+                  className="mt-2 font-semibold text-ink dark:text-slate-100"
+                >
                   Cash-out & ATM charges this month: {formatBdtFromPaisa(insights.cashoutFeesPaisa)}
                 </Text>
               ) : null}
@@ -225,7 +292,8 @@ export default function AiCoachScreen(): JSX.Element {
                 {insights.tips.map((tip) => (
                   <Text
                     key={tip}
-                    className="text-sm leading-5 text-ink-secondary dark:text-slate-300"
+                    style={{ fontSize: fs(15), lineHeight: fs(22) }}
+                    className="text-ink-secondary dark:text-slate-300"
                   >
                     - {tip}
                   </Text>
@@ -241,37 +309,40 @@ export default function AiCoachScreen(): JSX.Element {
                   key={prompt}
                   onPress={() => void handleSend(prompt)}
                   accessibilityRole="button"
-                  className="rounded-full border border-surface-border bg-surface px-4 py-2 dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-full border border-surface-border bg-surface px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <Text className="text-sm font-medium text-ink dark:text-slate-100">{prompt}</Text>
+                  <Text
+                    style={{ fontSize: fs(14) }}
+                    className="font-medium text-ink dark:text-slate-100"
+                  >
+                    {prompt}
+                  </Text>
                 </Pressable>
               ))}
             </View>
           </ScrollView>
 
           {error ? (
-            <View className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3">
-              <Text className="text-xs text-danger">{error}</Text>
+            <View className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
+              <Text style={{ fontSize: fs(14) }} className="text-danger">
+                {error}
+              </Text>
             </View>
           ) : null}
 
           <View className="gap-3 pb-6">
             {messages.map((msg) => (
-              <View
-                key={msg.id}
-                className={msg.role === 'user' ? 'items-end' : 'items-start'}
-              >
+              <View key={msg.id} className={msg.role === 'user' ? 'items-end' : 'items-start'}>
                 <View
-                  className={`max-w-[88%] rounded-xl px-4 py-3 ${
+                  className={`max-w-[88%] rounded-2xl px-4 py-3 ${
                     msg.role === 'user'
                       ? 'bg-brand'
                       : 'border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                   }`}
                 >
                   <Text
-                    className={`text-sm leading-5 ${
-                      msg.role === 'user' ? 'text-white' : 'text-ink dark:text-slate-100'
-                    }`}
+                    style={{ fontSize: fs(15), lineHeight: fs(22) }}
+                    className={msg.role === 'user' ? 'text-white' : 'text-ink dark:text-slate-100'}
                   >
                     {msg.content}
                   </Text>
@@ -284,16 +355,20 @@ export default function AiCoachScreen(): JSX.Element {
                       return (
                         <View
                           key={draft.id}
-                          className="rounded-xl border border-brand/40 bg-surface p-4 dark:border-emerald-800 dark:bg-slate-900"
+                          className="rounded-2xl border border-brand/40 bg-surface p-4 dark:border-emerald-800 dark:bg-slate-900"
                         >
-                          <Text className="text-sm font-bold text-ink dark:text-slate-50">
+                          <Text
+                            style={{ fontSize: fs(16) }}
+                            className="font-bold text-ink dark:text-slate-50"
+                          >
                             {draft.title}
                           </Text>
                           <View className="mt-2 gap-1">
                             {draft.summaryLines.map((line) => (
                               <Text
                                 key={line}
-                                className="text-xs text-ink-secondary dark:text-slate-300"
+                                style={{ fontSize: fs(14) }}
+                                className="text-ink-secondary dark:text-slate-300"
                               >
                                 {line}
                               </Text>
@@ -305,7 +380,8 @@ export default function AiCoachScreen(): JSX.Element {
                               {draft.diffRows.map((row) => (
                                 <Text
                                   key={row.field}
-                                  className="text-xs text-ink dark:text-slate-100"
+                                  style={{ fontSize: fs(14) }}
+                                  className="text-ink dark:text-slate-100"
                                 >
                                   {row.field}: {row.before} {'->'} {row.after}
                                 </Text>
@@ -314,40 +390,57 @@ export default function AiCoachScreen(): JSX.Element {
                           ) : null}
 
                           {draft.warningMessage ? (
-                            <Text className="mt-2 text-xs font-medium text-warning">
+                            <Text
+                              style={{ fontSize: fs(13) }}
+                              className="mt-2 font-medium text-warning"
+                            >
                               {draft.warningMessage}
                             </Text>
                           ) : null}
 
                           {localState === 'CONFIRMED' ? (
                             <View className="mt-3 flex-row items-center gap-1.5">
-                              <Check size={15} color="#059669" />
-                              <Text className="text-xs font-semibold text-brand">
+                              <Check size={16} color="#059669" />
+                              <Text
+                                style={{ fontSize: fs(14) }}
+                                className="font-semibold text-brand"
+                              >
                                 Confirmed and saved
                               </Text>
                             </View>
                           ) : localState === 'CANCELLED' ? (
-                            <Text className="mt-3 text-xs text-ink-muted">Cancelled</Text>
+                            <Text
+                              style={{ fontSize: fs(14) }}
+                              className="mt-3 text-ink-muted dark:text-slate-400"
+                            >
+                              Cancelled
+                            </Text>
                           ) : (
                             <View className="mt-3 flex-row gap-2">
                               <Pressable
                                 onPress={() => void handleConfirmDraft(draft.id)}
                                 disabled={isConfirming}
                                 accessibilityRole="button"
-                                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg bg-brand py-2.5"
+                                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5"
                               >
-                                <Check size={15} color="#FFFFFF" />
-                                <Text className="text-xs font-semibold text-white">
+                                <Check size={16} color="#FFFFFF" />
+                                <Text
+                                  style={{ fontSize: fs(14) }}
+                                  className="font-semibold text-white"
+                                >
                                   Confirm & save
                                 </Text>
                               </Pressable>
                               <Pressable
                                 onPress={() => void handleCancelDraft(draft.id)}
                                 accessibilityRole="button"
-                                className="flex-row items-center justify-center gap-1 rounded-lg border border-surface-border px-3.5 py-2.5"
+                                className="flex-row items-center justify-center gap-1 rounded-xl border border-surface-border px-3.5 py-2.5 dark:border-slate-700"
                               >
-                                <X size={15} color="#475569" />
-                                <Text className="text-xs font-semibold text-ink-secondary">
+                                <X size={16} color={colors.inkSecondary} />
+                                <Text
+                                  style={{ fontSize: fs(14) }}
+                                  className="font-semibold text-ink-secondary dark:text-slate-300"
+                                >
                                   Cancel
                                 </Text>
                               </Pressable>
@@ -363,54 +456,105 @@ export default function AiCoachScreen(): JSX.Element {
 
             {isThinking ? (
               <View className="flex-row items-center gap-2 py-2">
-                <ActivityIndicator size="small" color="#059669" />
-                <Text className="text-xs text-ink-muted">Analyzing your ledger...</Text>
+                <ActivityIndicator size="small" color={colors.brand} />
+                <Text
+                  style={{ fontSize: fs(14) }}
+                  className="text-ink-muted dark:text-slate-400"
+                >
+                  Analyzing your ledger...
+                </Text>
               </View>
             ) : null}
           </View>
         </ScrollView>
 
-        <View className="flex-row items-center gap-2 border-t border-surface-border bg-surface px-3 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <Pressable
-            onPress={() => void handleToggleRecording()}
-            disabled={isTranscribing}
-            accessibilityRole="button"
-            accessibilityLabel={isRecording ? 'Stop recording' : 'Record voice'}
-            className={`h-11 w-11 items-center justify-center rounded-full ${
-              isRecording
-                ? 'bg-danger'
-                : 'border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
-            }`}
-          >
-            {isTranscribing ? (
-              <ActivityIndicator size="small" color={colors.brand} />
-            ) : isRecording ? (
-              <Square size={18} color="#FFFFFF" />
-            ) : (
-              <Mic size={19} color={colors.ink} />
-            )}
-          </Pressable>
+        {isRecording ? (
+          <View className="flex-row items-center gap-3 border-t border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+            <Pressable
+              onPress={() => void handleCancelRecording()}
+              accessibilityRole="button"
+              accessibilityLabel="Discard recording"
+              className="h-11 w-11 items-center justify-center rounded-full bg-danger/15"
+            >
+              <Trash2 size={19} color={colors.danger} />
+            </Pressable>
 
-          <TextInput
-            value={inputText}
-            onChangeText={setInputText}
-            placeholder="Type or record in Banglish..."
-            placeholderTextColor="#94A3B8"
-            className="h-11 flex-1 rounded-xl border border-surface-border bg-surface-muted px-3.5 text-base text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
+            <View className="flex-1 flex-row items-center justify-between rounded-2xl border border-brand/30 bg-surface-muted px-3.5 py-2.5 dark:border-emerald-900 dark:bg-slate-800">
+              <View className="flex-row items-center gap-2">
+                <View
+                  style={{ opacity: waveTick % 2 === 0 ? 1 : 0.35 }}
+                  className="h-2.5 w-2.5 rounded-full bg-danger"
+                />
+                <Text
+                  style={{ fontVariant: ['tabular-nums'], fontSize: fs(14) }}
+                  className="font-bold text-ink dark:text-slate-50"
+                >
+                  {formatDuration(recordSeconds)}
+                </Text>
+              </View>
 
-          <Pressable
-            onPress={() => void handleSend()}
-            disabled={!inputText.trim() || isThinking}
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-            className={`h-11 w-11 items-center justify-center rounded-full ${
-              inputText.trim() && !isThinking ? 'bg-brand' : 'bg-brand/40'
-            }`}
-          >
-            <Send size={18} color="#FFFFFF" />
-          </Pressable>
-        </View>
+              <View className="flex-1 flex-row items-center justify-center gap-1 px-3">
+                {Array.from({ length: WAVE_BAR_COUNT }).map((_, i) => {
+                  const phase = Math.sin((waveTick + i * 1.3) * 0.75);
+                  const barHeight = Math.round(8 + Math.abs(phase) * 18);
+                  return (
+                    <View
+                      key={i}
+                      style={{ height: barHeight, width: 3 }}
+                      className="rounded-full bg-brand"
+                    />
+                  );
+                })}
+              </View>
+            </View>
+
+            <Pressable
+              onPress={() => void handleFinishRecording()}
+              accessibilityRole="button"
+              accessibilityLabel="Stop and transcribe"
+              className="h-11 w-11 items-center justify-center rounded-full bg-brand"
+            >
+              <Check size={20} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : (
+          <View className="flex-row items-center gap-2 border-t border-surface-border bg-surface px-3 py-3 dark:border-slate-800 dark:bg-slate-900">
+            <Pressable
+              onPress={() => void handleStartRecording()}
+              disabled={isTranscribing}
+              accessibilityRole="button"
+              accessibilityLabel="Record voice"
+              className="h-11 w-11 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
+            >
+              {isTranscribing ? (
+                <ActivityIndicator size="small" color={colors.brand} />
+              ) : (
+                <Mic size={19} color={colors.ink} />
+              )}
+            </Pressable>
+
+            <TextInput
+              value={inputText}
+              onChangeText={setInputText}
+              placeholder={isTranscribing ? 'Transcribing voice...' : 'Type or record in Banglish...'}
+              placeholderTextColor="#94A3B8"
+              style={{ fontSize: fs(15) }}
+              className="h-11 flex-1 rounded-xl border border-surface-border bg-surface-muted px-3.5 text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+
+            <Pressable
+              onPress={() => void handleSend()}
+              disabled={!inputText.trim() || isThinking}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              className={`h-11 w-11 items-center justify-center rounded-full ${
+                inputText.trim() && !isThinking ? 'bg-brand' : 'bg-brand/40'
+              }`}
+            >
+              <Send size={18} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

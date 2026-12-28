@@ -312,7 +312,15 @@ export default function HomeDashboardScreen(): JSX.Element {
               <Text className="text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Recent activity
               </Text>
-              <Pressable onPress={() => router.push('/(tabs)/ledger')} accessibilityRole="link">
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/ledger',
+                    params: { type: 'ALL', reset: String(Date.now()) },
+                  })
+                }
+                accessibilityRole="link"
+              >
                 <Text className="text-sm font-semibold text-brand">View all</Text>
               </Pressable>
             </View>

@@ -43,6 +43,11 @@ const envSchema = z
     CLOUDFLARE_ACCOUNT_ID: optionalString,
     CLOUDFLARE_AI_TOKEN: optionalString,
     OPENROUTER_API_KEY: optionalString,
+    CREATOR_NAME: optionalString,
+    CREATOR_WEBSITE: optionalString,
+    CREATOR_GITHUB: optionalString,
+    CREATOR_LINKEDIN: optionalString,
+    CREATOR_PHONE: optionalString,
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

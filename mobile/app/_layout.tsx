@@ -10,7 +10,12 @@ import { useLazyGetSessionQuery } from '../src/store/authApi';
 import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
 import { ledgerApi } from '../src/store/ledgerApi';
 import { phase3Api } from '../src/store/phase3Api';
-import { loadStoredTheme, setThemeMode } from '../src/store/uiSlice';
+import {
+  loadStoredFontScale,
+  loadStoredTheme,
+  setFontScale,
+  setThemeMode,
+} from '../src/store/uiSlice';
 import {
   clearStoredToken,
   getStoredToken,
@@ -39,14 +44,16 @@ function AuthBootstrapGate(): JSX.Element {
     let active = true;
 
     async function bootstrap(): Promise<void> {
-      const [savedTheme, token, cachedUser] = await Promise.all([
+      const [savedTheme, savedFontScale, token, cachedUser] = await Promise.all([
         loadStoredTheme(),
+        loadStoredFontScale(),
         getStoredToken(),
         getStoredUser(),
       ]);
 
       if (active) {
         dispatch(setThemeMode(savedTheme));
+        dispatch(setFontScale(savedFontScale));
         setColorScheme(savedTheme);
       }
 

@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useDispatch, useSelector } from 'react-redux';
 import {
+  ALargeSmall,
   BookOpen,
   ChevronRight,
   Download,
@@ -30,8 +31,9 @@ import { baseApi } from '../store/api';
 import { useLogoutMutation } from '../store/authApi';
 import { setUnauthenticated } from '../store/authSlice';
 import { showToast } from '../store/toastSlice';
-import { closeDrawer } from '../store/uiSlice';
+import { closeDrawer, type FontScalePreset } from '../store/uiSlice';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { useFontScale } from '../hooks/useFontScale';
 
 interface DrawerItemProps {
   label: string;
@@ -67,6 +69,8 @@ export function RightSidebarDrawer(): JSX.Element | null {
   const isOpen = useSelector((state: RootState) => state.ui.isDrawerOpen);
   const user = useSelector((state: RootState) => state.auth.user);
   const { mode, colors, switchTheme } = useAppTheme();
+  const { preset: fontPreset, updateFontScale } = useFontScale();
+  const [showFontPicker, setShowFontPicker] = useState(false);
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
 
   const [isVisible, setIsVisible] = useState(isOpen);
@@ -171,6 +175,18 @@ export function RightSidebarDrawer(): JSX.Element | null {
               </View>
               <View className="flex-row items-center gap-1">
                 <Pressable
+                  onPress={() => setShowFontPicker((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Adjust text size"
+                  className={`h-9 w-9 items-center justify-center rounded-full border ${
+                    showFontPicker
+                      ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                      : 'border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
+                  }`}
+                >
+                  <ALargeSmall size={17} color={showFontPicker ? colors.brand : colors.ink} />
+                </Pressable>
+                <Pressable
                   onPress={(e) =>
                     switchTheme(mode === 'dark' ? 'light' : 'dark', {
                       x: e.nativeEvent.pageX,
@@ -199,6 +215,50 @@ export function RightSidebarDrawer(): JSX.Element | null {
                 </Pressable>
               </View>
             </View>
+
+            {showFontPicker ? (
+              <View className="border-b border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+                  Text size
+                </Text>
+                <View className="flex-row gap-1.5">
+                  {(
+                    [
+                      { key: 'sm', label: 'Small' },
+                      { key: 'md', label: 'Normal' },
+                      { key: 'lg', label: 'Large' },
+                      { key: 'xl', label: 'XL' },
+                    ] as Array<{ key: FontScalePreset; label: string }>
+                  ).map((opt) => (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        updateFontScale(opt.key);
+                        dispatch(
+                          showToast({ variant: 'info', message: `Text size: ${opt.label}` })
+                        );
+                      }}
+                      accessibilityRole="button"
+                      className={`flex-1 items-center rounded-lg py-2 ${
+                        fontPreset === opt.key
+                          ? 'bg-brand'
+                          : 'border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
+                      }`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold ${
+                          fontPreset === opt.key
+                            ? 'text-white'
+                            : 'text-ink-secondary dark:text-slate-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
 
             <ScrollView className="flex-1 px-4 pt-4">
               <View className="mb-5 overflow-hidden rounded-xl border border-brand/30 bg-surface dark:border-emerald-900 dark:bg-slate-900">

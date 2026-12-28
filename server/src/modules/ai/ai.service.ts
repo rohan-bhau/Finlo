@@ -11,6 +11,7 @@ import {
   type AiInsightDto,
   type AiProposedAction,
 } from '@finlo/shared';
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { listCategories, listIncomeSources } from '../categories/categories.service.js';
@@ -37,7 +38,25 @@ interface StoredDraftSummary {
   warningMessage: string | null;
 }
 
+function buildCreatorPromptBlock(): string {
+  if (!env.CREATOR_NAME && !env.CREATOR_WEBSITE && !env.CREATOR_GITHUB) {
+    return '';
+  }
+  const lines = ['CREATOR INFO (share only if the user asks who made Finlo or asks about the developer):'];
+  if (env.CREATOR_NAME) lines.push(`- Name: ${env.CREATOR_NAME}`);
+  if (env.CREATOR_WEBSITE) lines.push(`- Website: ${env.CREATOR_WEBSITE}`);
+  if (env.CREATOR_GITHUB) lines.push(`- GitHub: ${env.CREATOR_GITHUB}`);
+  if (env.CREATOR_LINKEDIN) lines.push(`- LinkedIn: ${env.CREATOR_LINKEDIN}`);
+  if (env.CREATOR_PHONE) {
+    lines.push(
+      `- Phone: ${env.CREATOR_PHONE} (ONLY share the phone number if the user explicitly asks for phone or contact number)`
+    );
+  }
+  return lines.join('\n');
+}
+
 function buildSystemPrompt(contextJson: string): string {
+  const creatorBlock = buildCreatorPromptBlock();
   return [
     'You are the Finlo Personal Finance Coach for a single authenticated user in Bangladesh (currency: BDT; 1 BDT = 100 paisa).',
     'Reply naturally in the same language the user uses (Banglish, Bangla, or English). Be concise, practical, and specific.',
@@ -53,6 +72,7 @@ function buildSystemPrompt(contextJson: string): string {
     '- {"actionType":"CREATE_TRANSFER","amountPaisa":int,"walletId":string,"toWalletId":string,"description":string,"chargeProvider":"BKASH"|"NAGAD"|"ROCKET"|"BANK_ATM"|null,"chargeMode":"PRIYO_AGENT"|"NORMAL_AGENT"|"PARTNER_ATM"|"APP"|"USSD_ISLAMIC"|"AGENT"|"DBBL_ATM"|"OWN_ATM"|"OTHER_BANK_ATM"|null}',
     '- {"actionType":"EDIT_TX","targetTransactionId":string,"amountPaisa"?:int,"description"?:string}',
     '- {"actionType":"DELETE_TX","targetTransactionId":string}',
+    ...(creatorBlock ? ['', creatorBlock] : []),
     '',
     `USER_CONTEXT: ${contextJson}`,
   ].join('\n');
@@ -311,6 +331,35 @@ function buildLocalFallbackReply(
   }
 ): { reply: string; proposedActions: AiProposedAction[] } {
   const lower = userMessage.toLowerCase();
+
+  const isCreatorQuestion =
+    /\b(who made|who built|who created|creator|developer|maker|banais|baniyeche|tomake ke|app ta ke)\b/i.test(
+      lower
+    );
+  const asksForPhone = /\b(phone|number|mobile|call|contact|whatsapp)\b/i.test(lower);
+
+  if ((isCreatorQuestion || asksForPhone) && (env.CREATOR_NAME || env.CREATOR_WEBSITE || env.CREATOR_GITHUB)) {
+    const parts: string[] = [];
+    if (env.CREATOR_NAME) {
+      parts.push(`Finlo app ta banaisey ${env.CREATOR_NAME}.`);
+    }
+    if (env.CREATOR_WEBSITE) {
+      parts.push(`Website: ${env.CREATOR_WEBSITE}`);
+    }
+    if (env.CREATOR_GITHUB) {
+      parts.push(`GitHub: ${env.CREATOR_GITHUB}`);
+    }
+    if (env.CREATOR_LINKEDIN) {
+      parts.push(`LinkedIn: ${env.CREATOR_LINKEDIN}`);
+    }
+    if (asksForPhone && env.CREATOR_PHONE) {
+      parts.push(`Phone: ${env.CREATOR_PHONE}`);
+    }
+    return {
+      reply: parts.join('\n'),
+      proposedActions: [],
+    };
+  }
 
   // Detect quick numeric expense/income entry like "lunch 150 cash" or "baba 5000 bkash"
   const amountMatch = userMessage.match(/\b(\d+(?:\.\d{1,2})?)\b/);

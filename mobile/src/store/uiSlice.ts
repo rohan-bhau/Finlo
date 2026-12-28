@@ -3,8 +3,48 @@ import * as SecureStore from 'expo-secure-store';
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 export type ThemeMode = 'light' | 'dark';
+export type FontScalePreset = 'sm' | 'md' | 'lg' | 'xl';
+
+export const FONT_SCALE_MULTIPLIERS: Record<FontScalePreset, number> = {
+  sm: 0.92,
+  md: 1,
+  lg: 1.14,
+  xl: 1.26,
+};
 
 const THEME_STORAGE_KEY = 'finlo_theme_mode';
+const FONT_SCALE_STORAGE_KEY = 'finlo_font_scale';
+
+export async function loadStoredFontScale(): Promise<FontScalePreset> {
+  try {
+    const val =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined'
+          ? window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)
+          : null
+        : await SecureStore.getItemAsync(FONT_SCALE_STORAGE_KEY);
+    if (val === 'sm' || val === 'md' || val === 'lg' || val === 'xl') {
+      return val;
+    }
+    return 'md';
+  } catch {
+    return 'md';
+  }
+}
+
+export async function saveStoredFontScale(preset: FontScalePreset): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, preset);
+      }
+      return;
+    }
+    await SecureStore.setItemAsync(FONT_SCALE_STORAGE_KEY, preset);
+  } catch {
+    // Non-fatal storage error
+  }
+}
 
 export async function loadStoredTheme(): Promise<ThemeMode> {
   try {
@@ -41,6 +81,7 @@ export interface ThemeOrigin {
 interface UiState {
   themeMode: ThemeMode;
   themeOrigin: ThemeOrigin | null;
+  fontScale: FontScalePreset;
   isDrawerOpen: boolean;
   isNotificationsOpen: boolean;
 }
@@ -48,6 +89,7 @@ interface UiState {
 const initialState: UiState = {
   themeMode: 'light',
   themeOrigin: null,
+  fontScale: 'md',
   isDrawerOpen: false,
   isNotificationsOpen: false,
 };
@@ -61,6 +103,9 @@ const uiSlice = createSlice({
     },
     setThemeOrigin(state, action: PayloadAction<ThemeOrigin | null>) {
       state.themeOrigin = action.payload;
+    },
+    setFontScale(state, action: PayloadAction<FontScalePreset>) {
+      state.fontScale = action.payload;
     },
     toggleThemeMode(state) {
       state.themeMode = state.themeMode === 'dark' ? 'light' : 'dark';
@@ -83,6 +128,7 @@ const uiSlice = createSlice({
 export const {
   setThemeMode,
   setThemeOrigin,
+  setFontScale,
   toggleThemeMode,
   openDrawer,
   closeDrawer,

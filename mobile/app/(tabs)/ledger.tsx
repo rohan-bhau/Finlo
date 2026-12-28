@@ -13,7 +13,7 @@ type FilterType = 'ALL' | 'EXPENSE' | 'INCOME' | 'TRANSFER';
 export default function HisabLedgerScreen(): JSX.Element {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const params = useLocalSearchParams<{ type?: string; walletId?: string }>();
+  const params = useLocalSearchParams<{ type?: string; walletId?: string; reset?: string }>();
 
   const [typeFilter, setTypeFilter] = useState<FilterType>('ALL');
   const [walletFilter, setWalletFilter] = useState<string | undefined>(undefined);
@@ -21,13 +21,19 @@ export default function HisabLedgerScreen(): JSX.Element {
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   useEffect(() => {
+    if (params.type === 'ALL' && params.reset) {
+      setTypeFilter('ALL');
+      setWalletFilter(undefined);
+      setSearch('');
+      return;
+    }
     if (params.type === 'EXPENSE' || params.type === 'INCOME' || params.type === 'TRANSFER') {
       setTypeFilter(params.type);
     }
     if (params.walletId) {
       setWalletFilter(params.walletId);
     }
-  }, [params.type, params.walletId]);
+  }, [params.type, params.walletId, params.reset]);
 
   // Uses the prefetched cache key and filters client-side so tab/wallet switches are 0ms with zero stale glitch
   const { data: walletsRes } = useGetWalletsQuery();
