@@ -58,6 +58,7 @@ describe('Express security guards and route contracts', () => {
       '/api/profile',
       '/api/profile/sessions',
       '/api/profile/export',
+      '/api/ai/insights',
     ];
 
     for (const path of protectedEndpoints) {
@@ -65,6 +66,24 @@ describe('Express security guards and route contracts', () => {
       const body = (await res.json()) as { success: boolean; error: { code: string } };
       expect(res.status, `${path} must return 401`).toBe(401);
       expect(body.success).toBe(false);
+      expect(body.error.code).toBe('UNAUTHORIZED');
+    }
+
+    const protectedPostEndpoints = [
+      '/api/ai/chat',
+      '/api/ai/transcribe',
+      '/api/ai/drafts/fake-id/confirm',
+      '/api/ai/drafts/fake-id/cancel',
+    ];
+
+    for (const path of protectedPostEndpoints) {
+      const res = await fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const body = (await res.json()) as { success: boolean; error: { code: string } };
+      expect(res.status, `POST ${path} must return 401`).toBe(401);
       expect(body.error.code).toBe('UNAUTHORIZED');
     }
   });

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { CalendarDays, Home, ListOrdered } from 'lucide-react-native';
+import { CalendarDays, Home, ListOrdered, MessageSquare } from 'lucide-react-native';
 
 export default function TabsLayout(): JSX.Element {
   return (
@@ -36,6 +36,13 @@ export default function TabsLayout(): JSX.Element {
         options={{
           title: 'Months',
           tabBarIcon: ({ color, size }) => <CalendarDays size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="coach"
+        options={{
+          title: 'Coach',
+          tabBarIcon: ({ color, size }) => <MessageSquare size={size} color={color} />,
         }}
       />
     </Tabs>

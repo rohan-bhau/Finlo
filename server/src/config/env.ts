@@ -38,6 +38,11 @@ const envSchema = z
     SMTP_USER: optionalString,
     SMTP_PASS: optionalString,
     EMAIL_FROM: optionalString,
+    CEREBRAS_API_KEY: optionalString,
+    GROQ_API_KEY: optionalString,
+    CLOUDFLARE_ACCOUNT_ID: optionalString,
+    CLOUDFLARE_AI_TOKEN: optionalString,
+    OPENROUTER_API_KEY: optionalString,
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

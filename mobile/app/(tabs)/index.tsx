@@ -8,6 +8,7 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   Globe,
+  Mic,
   Plus,
   Settings,
 } from 'lucide-react-native';
@@ -226,6 +227,14 @@ export default function HomeDashboardScreen(): JSX.Element {
               >
                 <ArrowLeftRight size={16} color="#2563EB" />
                 <Text className="text-xs font-semibold text-ink">Cash-out</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(tabs)/coach')}
+                accessibilityRole="button"
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface py-3"
+              >
+                <Mic size={16} color="#059669" />
+                <Text className="text-xs font-semibold text-ink">Voice</Text>
               </Pressable>
             </View>
 

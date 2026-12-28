@@ -15,6 +15,7 @@ import { transactionsRouter } from './modules/transactions/transactions.routes.j
 import { monthsRouter } from './modules/months/months.routes.js';
 import { budgetsRouter } from './modules/budgets/budgets.routes.js';
 import { profileRouter } from './modules/profile/profile.routes.js';
+import { aiRouter } from './modules/ai/ai.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -31,6 +32,8 @@ export function createApp(): Express {
   // Better Auth social OAuth handler must receive raw stream before express.json
   app.all('/api/better-auth/*', toNodeHandler(auth));
 
+  // Voice transcription route allows up to 7MB base64 audio; all other routes stay capped at 100kb
+  app.use('/api/ai/transcribe', express.json({ limit: '7mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api', apiStandardLimiter);
 
@@ -50,6 +53,7 @@ export function createApp(): Express {
   app.use('/api/months', monthsRouter);
   app.use('/api/budgets', budgetsRouter);
   app.use('/api/profile', profileRouter);
+  app.use('/api/ai', aiRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

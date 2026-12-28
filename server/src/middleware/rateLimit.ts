@@ -42,3 +42,11 @@ export const apiStandardLimiter = rateLimit({
   legacyHeaders: false,
   message: buildRateLimitResponse('Too many requests. Slow down and retry.'),
 });
+
+export const aiCoachLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: buildRateLimitResponse('AI Coach hourly limit reached. Try again later.'),
+});
