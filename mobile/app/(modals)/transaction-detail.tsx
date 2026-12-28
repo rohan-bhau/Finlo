@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch } from 'react-redux';
 import { Lock, Trash2, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, parseBdtToPaisa, type TransactionDto } from '@finlo/shared';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { confirmAction } from '../../src/lib/confirm';
+import { extractApiErrorMessage } from '../../src/lib/errorMessage';
+import type { AppDispatch } from '../../src/store';
+import { showToast } from '../../src/store/toastSlice';
 import {
   useDeleteTransactionMutation,
   useUpdateTransactionMutation,
@@ -14,6 +19,8 @@ import { useGetMonthDetailQuery } from '../../src/store/phase3Api';
 
 export default function TransactionDetailModal(): JSX.Element {
   const router = useRouter();
+  const dispatch = useDispatch<AppDispatch>();
+  const { colors } = useAppTheme();
   const params = useLocalSearchParams<{ txJson?: string }>();
   const tx: TransactionDto | null = params.txJson ? (JSON.parse(params.txJson) as TransactionDto) : null;
 
@@ -54,9 +61,12 @@ export default function TransactionDetailModal(): JSX.Element {
         id: currentTx.id,
         body: { amountPaisa, description: description.trim() },
       }).unwrap();
+      dispatch(showToast({ variant: 'success', message: 'Transaction updated' }));
       router.back();
-    } catch {
-      setError('Unable to update transaction. This month may be locked.');
+    } catch (err: unknown) {
+      const msg = extractApiErrorMessage(err, 'Unable to update transaction. This month may be locked.');
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -68,24 +78,32 @@ export default function TransactionDetailModal(): JSX.Element {
         : 'This will remove the entry and restore your wallet balance.',
       'Delete',
       () => {
+        dispatch(showToast({ variant: 'success', message: 'Transaction deleted' }));
+        router.back();
         void deleteTx(currentTx.id)
           .unwrap()
-          .then(() => router.back())
-          .catch(() => setError('Unable to delete transaction.'));
+          .catch((err: unknown) => {
+            dispatch(
+              showToast({
+                variant: 'error',
+                message: extractApiErrorMessage(err, 'Unable to delete transaction.'),
+              })
+            );
+          });
       }
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
-      <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 py-3">
-        <Text className="text-lg font-bold text-ink">Transaction details</Text>
+    <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <Text className="text-lg font-bold text-ink dark:text-slate-50">Transaction details</Text>
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
           className="h-10 w-10 items-center justify-center"
         >
-          <X size={22} color="#0F172A" />
+          <X size={22} color={colors.ink} />
         </Pressable>
       </View>
 

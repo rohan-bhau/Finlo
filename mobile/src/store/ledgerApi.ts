@@ -1,21 +1,23 @@
-import type {
-  ApiSuccessResponse,
-  CategoryDto,
-  ChargeRuleDto,
-  CreateExpenseInput,
-  CreateIncomeInput,
-  CreateTransferInput,
-  CreateWalletInput,
-  IncomeSourceDto,
-  ListTransactionsQuery,
-  MonthlyChargeUsageDto,
-  OnboardingInitInput,
-  RepeatSuggestionDto,
-  TransactionDto,
-  UpdateTransactionInput,
-  WalletDto,
+import {
+  computeSafeDailySpendPaisa,
+  type ApiSuccessResponse,
+  type CategoryDto,
+  type ChargeRuleDto,
+  type CreateExpenseInput,
+  type CreateIncomeInput,
+  type CreateTransferInput,
+  type CreateWalletInput,
+  type IncomeSourceDto,
+  type ListTransactionsQuery,
+  type MonthlyChargeUsageDto,
+  type OnboardingInitInput,
+  type RepeatSuggestionDto,
+  type TransactionDto,
+  type UpdateTransactionInput,
+  type WalletDto,
 } from '@finlo/shared';
 import { baseApi } from './api';
+import { phase3Api } from './phase3Api';
 
 function buildIdempotencyKey(): string {
   return `finlo-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -101,19 +103,72 @@ export const ledgerApi = baseApi.injectEndpoints({
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
         body,
       }),
-      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        const tempId = `optimistic-inc-${Date.now()}`;
+        const patches = [
+          dispatch(
+            ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+              const w = draft.data.wallets.find((item) => item.id === arg.walletId);
+              if (w) w.balancePaisa += arg.amountPaisa;
+            })
+          ),
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const s = draft.data;
+              s.totalAvailablePaisa += arg.amountPaisa;
+              s.totalReceivedPaisa += arg.amountPaisa;
+              s.safeDailySpendPaisa = computeSafeDailySpendPaisa(
+                s.totalAvailablePaisa,
+                s.remainingDaysInMonth
+              );
+              const w = s.wallets.find((item) => item.id === arg.walletId);
+              if (w) w.balancePaisa += arg.amountPaisa;
+              s.recentTransactions.unshift({
+                id: tempId,
+                monthLedgerId: '',
+                yearMonth: s.yearMonth,
+                type: 'INCOME',
+                amountPaisa: arg.amountPaisa,
+                walletId: arg.walletId,
+                walletName: w?.name ?? 'Wallet',
+                toWalletId: null,
+                toWalletName: null,
+                categoryId: null,
+                categoryName: null,
+                categoryIcon: null,
+                incomeSourceId: arg.incomeSourceId ?? null,
+                incomeSourceName: null,
+                description: arg.description,
+                linkedTransferId: null,
+                chargeProvider: null,
+                chargeMode: null,
+                createdVia: 'MANUAL',
+                occurredAt: arg.occurredAt ?? new Date().toISOString(),
+              });
+              s.recentTransactions = s.recentTransactions.slice(0, 5);
+            })
+          ),
+        ];
+
         try {
           const { data } = await queryFulfilled;
+          const saved = data.data.transaction;
           dispatch(
             ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
-              draft.data.items.unshift(data.data.transaction);
+              draft.data.items.unshift(saved);
+            })
+          );
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const idx = draft.data.recentTransactions.findIndex((t) => t.id === tempId);
+              if (idx !== -1) draft.data.recentTransactions[idx] = saved;
             })
           );
         } catch {
-          // Handled by caller
+          patches.forEach((p) => p.undo());
         }
       },
-      invalidatesTags: ['Wallets', 'Transactions', 'Months'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Budgets'],
     }),
     createExpense: builder.mutation<
       ApiSuccessResponse<{ transaction: TransactionDto }>,
@@ -125,19 +180,72 @@ export const ledgerApi = baseApi.injectEndpoints({
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
         body,
       }),
-      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        const tempId = `optimistic-exp-${Date.now()}`;
+        const patches = [
+          dispatch(
+            ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+              const w = draft.data.wallets.find((item) => item.id === arg.walletId);
+              if (w) w.balancePaisa -= arg.amountPaisa;
+            })
+          ),
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const s = draft.data;
+              s.totalAvailablePaisa -= arg.amountPaisa;
+              s.totalSpentPaisa += arg.amountPaisa;
+              s.safeDailySpendPaisa = computeSafeDailySpendPaisa(
+                s.totalAvailablePaisa,
+                s.remainingDaysInMonth
+              );
+              const w = s.wallets.find((item) => item.id === arg.walletId);
+              if (w) w.balancePaisa -= arg.amountPaisa;
+              s.recentTransactions.unshift({
+                id: tempId,
+                monthLedgerId: '',
+                yearMonth: s.yearMonth,
+                type: 'EXPENSE',
+                amountPaisa: arg.amountPaisa,
+                walletId: arg.walletId,
+                walletName: w?.name ?? 'Wallet',
+                toWalletId: null,
+                toWalletName: null,
+                categoryId: arg.categoryId,
+                categoryName: null,
+                categoryIcon: null,
+                incomeSourceId: null,
+                incomeSourceName: null,
+                description: arg.description,
+                linkedTransferId: null,
+                chargeProvider: null,
+                chargeMode: null,
+                createdVia: arg.createdVia ?? 'MANUAL',
+                occurredAt: arg.occurredAt ?? new Date().toISOString(),
+              });
+              s.recentTransactions = s.recentTransactions.slice(0, 5);
+            })
+          ),
+        ];
+
         try {
           const { data } = await queryFulfilled;
+          const saved = data.data.transaction;
           dispatch(
             ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
-              draft.data.items.unshift(data.data.transaction);
+              draft.data.items.unshift(saved);
+            })
+          );
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const idx = draft.data.recentTransactions.findIndex((t) => t.id === tempId);
+              if (idx !== -1) draft.data.recentTransactions[idx] = saved;
             })
           );
         } catch {
-          // Handled by caller
+          patches.forEach((p) => p.undo());
         }
       },
-      invalidatesTags: ['Wallets', 'Transactions', 'Months'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Budgets'],
     }),
     createTransfer: builder.mutation<
       ApiSuccessResponse<{ transfer: TransactionDto; chargeExpense: TransactionDto | null }>,
@@ -152,19 +260,46 @@ export const ledgerApi = baseApi.injectEndpoints({
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
+          const { transfer, chargeExpense } = data.data;
+          const chargePaisa = chargeExpense?.amountPaisa ?? 0;
+
+          dispatch(
+            ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+              const fromW = draft.data.wallets.find((w) => w.id === transfer.walletId);
+              const toW = draft.data.wallets.find((w) => w.id === transfer.toWalletId);
+              if (fromW) fromW.balancePaisa -= transfer.amountPaisa + chargePaisa;
+              if (toW) toW.balancePaisa += transfer.amountPaisa;
+            })
+          );
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const s = draft.data;
+              s.totalAvailablePaisa -= chargePaisa;
+              s.totalSpentPaisa += chargePaisa;
+              s.safeDailySpendPaisa = computeSafeDailySpendPaisa(
+                s.totalAvailablePaisa,
+                s.remainingDaysInMonth
+              );
+              const fromW = s.wallets.find((w) => w.id === transfer.walletId);
+              const toW = s.wallets.find((w) => w.id === transfer.toWalletId);
+              if (fromW) fromW.balancePaisa -= transfer.amountPaisa + chargePaisa;
+              if (toW) toW.balancePaisa += transfer.amountPaisa;
+              if (chargeExpense) s.recentTransactions.unshift(chargeExpense);
+              s.recentTransactions.unshift(transfer);
+              s.recentTransactions = s.recentTransactions.slice(0, 5);
+            })
+          );
           dispatch(
             ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
-              if (data.data.chargeExpense) {
-                draft.data.items.unshift(data.data.chargeExpense);
-              }
-              draft.data.items.unshift(data.data.transfer);
+              if (chargeExpense) draft.data.items.unshift(chargeExpense);
+              draft.data.items.unshift(transfer);
             })
           );
         } catch {
           // Handled by caller
         }
       },
-      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges', 'Budgets'],
     }),
     updateTransaction: builder.mutation<
       ApiSuccessResponse<{ transaction: TransactionDto }>,
@@ -178,19 +313,24 @@ export const ledgerApi = baseApi.injectEndpoints({
       async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
+          const updated = data.data.transaction;
           dispatch(
             ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
               const idx = draft.data.items.findIndex((item) => item.id === id);
-              if (idx !== -1) {
-                draft.data.items[idx] = data.data.transaction;
-              }
+              if (idx !== -1) draft.data.items[idx] = updated;
+            })
+          );
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const idx = draft.data.recentTransactions.findIndex((item) => item.id === id);
+              if (idx !== -1) draft.data.recentTransactions[idx] = updated;
             })
           );
         } catch {
           // Handled by caller
         }
       },
-      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges', 'Budgets'],
     }),
     deleteTransaction: builder.mutation<
       ApiSuccessResponse<{ deletedId: string; deletedLinkedChargeId: string | null }>,
@@ -201,11 +341,38 @@ export const ledgerApi = baseApi.injectEndpoints({
         method: 'DELETE',
       }),
       async onQueryStarted(id, { dispatch, queryFulfilled }) {
-        const patch = dispatch(
-          ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
-            draft.data.items = draft.data.items.filter((item) => item.id !== id);
-          })
-        );
+        const patches = [
+          dispatch(
+            ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+              draft.data.items = draft.data.items.filter((item) => item.id !== id);
+            })
+          ),
+          dispatch(
+            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              const s = draft.data;
+              const target = s.recentTransactions.find((t) => t.id === id);
+              if (target) {
+                if (target.type === 'EXPENSE') {
+                  s.totalAvailablePaisa += target.amountPaisa;
+                  s.totalSpentPaisa = Math.max(0, s.totalSpentPaisa - target.amountPaisa);
+                  const w = s.wallets.find((item) => item.id === target.walletId);
+                  if (w) w.balancePaisa += target.amountPaisa;
+                } else if (target.type === 'INCOME') {
+                  s.totalAvailablePaisa -= target.amountPaisa;
+                  s.totalReceivedPaisa = Math.max(0, s.totalReceivedPaisa - target.amountPaisa);
+                  const w = s.wallets.find((item) => item.id === target.walletId);
+                  if (w) w.balancePaisa -= target.amountPaisa;
+                }
+                s.safeDailySpendPaisa = computeSafeDailySpendPaisa(
+                  s.totalAvailablePaisa,
+                  s.remainingDaysInMonth
+                );
+              }
+              s.recentTransactions = s.recentTransactions.filter((t) => t.id !== id);
+            })
+          ),
+        ];
+
         try {
           const { data } = await queryFulfilled;
           const linkedId = data.data.deletedLinkedChargeId;
@@ -215,12 +382,19 @@ export const ledgerApi = baseApi.injectEndpoints({
                 draft.data.items = draft.data.items.filter((item) => item.id !== linkedId);
               })
             );
+            dispatch(
+              phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+                draft.data.recentTransactions = draft.data.recentTransactions.filter(
+                  (t) => t.id !== linkedId
+                );
+              })
+            );
           }
         } catch {
-          patch.undo();
+          patches.forEach((p) => p.undo());
         }
       },
-      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges', 'Budgets'],
     }),
   }),
 });

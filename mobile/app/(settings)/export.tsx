@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useDispatch } from 'react-redux';
 import { CheckCircle2, FileSpreadsheet, FileText } from 'lucide-react-native';
 import { mobileEnv } from '../../src/config/env';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import type { AppDispatch } from '../../src/store';
 import {
   useCreateExportTicketMutation,
   useGetMonthCardsQuery,
 } from '../../src/store/phase3Api';
+import { showToast } from '../../src/store/toastSlice';
 
 type ExportFormat = 'xlsx' | 'csv' | 'json';
 
 export default function ExportDataScreen(): JSX.Element {
+  const dispatch = useDispatch<AppDispatch>();
   const { colors } = useAppTheme();
   const { data: monthsRes } = useGetMonthCardsQuery();
   const [createTicket, { isLoading }] = useCreateExportTicketMutation();
@@ -47,8 +51,11 @@ export default function ExportDataScreen(): JSX.Element {
       }
 
       setStatusMessage(`Download started: ${res.data.filename}`);
+      dispatch(showToast({ variant: 'success', message: `Downloading ${res.data.filename}` }));
     } catch {
-      setError('Unable to prepare your export file. Check server connection and retry.');
+      const msg = 'Unable to prepare your export file. Check server connection and retry.';
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 

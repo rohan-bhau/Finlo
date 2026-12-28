@@ -294,6 +294,126 @@ async function createValidatedDraft(
   return null;
 }
 
+function buildLocalFallbackReply(
+  userMessage: string,
+  ctx: {
+    month: string;
+    availablePaisa: number;
+    receivedPaisa: number;
+    spentPaisa: number;
+    safeDailySpendPaisa: number;
+    remainingDaysInMonth: number;
+    bkashPriyoUsedPaisa: number;
+    bkashPriyoQuotaPaisa: number;
+    wallets: Array<{ id: string; name: string; type: string; balancePaisa: number }>;
+    categories: Array<{ id: string; name: string }>;
+    incomeSources: Array<{ id: string; name: string }>;
+  }
+): { reply: string; proposedActions: AiProposedAction[] } {
+  const lower = userMessage.toLowerCase();
+
+  // Detect quick numeric expense/income entry like "lunch 150 cash" or "baba 5000 bkash"
+  const amountMatch = userMessage.match(/\b(\d+(?:\.\d{1,2})?)\b/);
+  const matchedWallet =
+    ctx.wallets.find((w) => lower.includes(w.name.toLowerCase())) ??
+    ctx.wallets.find((w) => w.type === 'CASH') ??
+    ctx.wallets[0];
+
+  const isIncomeIntent = /\b(received|paisi|pelam|baba|allowance|salary|tuition|income)\b/i.test(
+    lower
+  );
+  const isExpenseIntent =
+    /\b(khoroch|spent|expense|lunch|dinner|breakfast|meal|rent|bhara|rickshaw|bus|tea|cha|grocery|bazar|bill|bought|kinlam|dilam)\b/i.test(
+      lower
+    );
+
+  if (amountMatch && matchedWallet && (isIncomeIntent || isExpenseIntent)) {
+    const amountPaisa = Math.round(Number(amountMatch[1]) * 100);
+    if (amountPaisa > 0) {
+      if (isIncomeIntent && !isExpenseIntent) {
+        const matchedSource =
+          ctx.incomeSources.find((s) => lower.includes(s.name.toLowerCase())) ??
+          ctx.incomeSources[0] ??
+          null;
+        return {
+          reply: `${formatBdtFromPaisa(amountPaisa)} ${matchedWallet.name} e receive record korar draft ready korsi. Niche Confirm & save tap koro.`,
+          proposedActions: [
+            {
+              actionType: 'CREATE_INCOME',
+              amountPaisa,
+              walletId: matchedWallet.id,
+              incomeSourceId: matchedSource?.id ?? null,
+              description: userMessage.trim().slice(0, 120),
+            },
+          ],
+        };
+      }
+
+      const matchedCategory =
+        ctx.categories.find((c) => lower.includes(c.name.toLowerCase())) ??
+        ctx.categories.find((c) => /meal|food/i.test(c.name) && /lunch|dinner|meal|tea|cha|breakfast/i.test(lower)) ??
+        ctx.categories.find((c) => /transport/i.test(c.name) && /rickshaw|bus|uber|cng/i.test(lower)) ??
+        ctx.categories[0];
+
+      if (matchedCategory) {
+        return {
+          reply: `${formatBdtFromPaisa(amountPaisa)} (${matchedCategory.name}) ${matchedWallet.name} theke expense draft ready korsi. Niche Confirm & save tap koro.`,
+          proposedActions: [
+            {
+              actionType: 'CREATE_EXPENSE',
+              amountPaisa,
+              walletId: matchedWallet.id,
+              categoryId: matchedCategory.id,
+              description: userMessage.trim().slice(0, 120),
+            },
+          ],
+        };
+      }
+    }
+  }
+
+  if (/\b(charge|cashout|cash-out|priyo|atm|fee)\b/i.test(lower)) {
+    const remainingPriyo = Math.max(0, ctx.bkashPriyoQuotaPaisa - ctx.bkashPriyoUsedPaisa);
+    return {
+      reply: [
+        `${ctx.month} e tomar bKash Priyo quota use hoise ${formatBdtFromPaisa(ctx.bkashPriyoUsedPaisa)} / ${formatBdtFromPaisa(ctx.bkashPriyoQuotaPaisa)}.`,
+        `Baki Priyo quota ache ${formatBdtFromPaisa(remainingPriyo)} (13.95 BDT/1k rate).`,
+        `Cash-out korar time e Normal Agent (18.50/1k) er bodole Priyo Agent ba Nagad App (12.99/1k) use korle charge kom katbe.`,
+      ].join(' '),
+      proposedActions: [],
+    };
+  }
+
+  if (/\b(save|komaite|komabo|budget|tip|plan)\b/i.test(lower)) {
+    const targetMatch = userMessage.match(/\b(\d{3,6})\b/);
+    const targetBdt = targetMatch ? Number(targetMatch[1]) : 2000;
+    const perDaySave = Math.ceil(targetBdt / Math.max(1, ctx.remainingDaysInMonth));
+    const adjustedDaily = Math.max(0, Math.floor(ctx.safeDailySpendPaisa / 100) - perDaySave);
+    return {
+      reply: [
+        `${ctx.month} e aro ${ctx.remainingDaysInMonth} din baki ache.`,
+        `Tomar current available balance ${formatBdtFromPaisa(ctx.availablePaisa)} (safe daily spend ${formatBdtFromPaisa(ctx.safeDailySpendPaisa)}/day).`,
+        `${targetBdt} BDT save korte chaile daily spending ~${perDaySave} BDT komiye ${adjustedDaily} BDT/day er moddhe rakho, ar bKash Priyo Agent use kore cash-out charge bachao.`,
+      ].join(' '),
+      proposedActions: [],
+    };
+  }
+
+  const walletSummary = ctx.wallets
+    .map((w) => `${w.name}: ${formatBdtFromPaisa(w.balancePaisa)}`)
+    .join(', ');
+
+  return {
+    reply: [
+      `${ctx.month} summary: Available ${formatBdtFromPaisa(ctx.availablePaisa)} | Received ${formatBdtFromPaisa(ctx.receivedPaisa)} | Spent ${formatBdtFromPaisa(ctx.spentPaisa)}.`,
+      `Safe daily spend: ${formatBdtFromPaisa(ctx.safeDailySpendPaisa)}/day (${ctx.remainingDaysInMonth} days left).`,
+      `Wallets: ${walletSummary}.`,
+      `Chaile direct likhte paro jemon "lunch 150 cash" ba "kivabe 2000 taka save korbo".`,
+    ].join('\n'),
+    proposedActions: [],
+  };
+}
+
 export async function processAiChat(
   userId: string,
   input: AiChatRequest
@@ -313,6 +433,7 @@ export async function processAiChat(
     receivedPaisa: dashboard.totalReceivedPaisa,
     spentPaisa: dashboard.totalSpentPaisa,
     safeDailySpendPaisa: dashboard.safeDailySpendPaisa,
+    remainingDaysInMonth: dashboard.remainingDaysInMonth,
     bkashPriyoUsedPaisa: usage.bkashPriyoUsedPaisa,
     bkashPriyoQuotaPaisa: usage.bkashPriyoQuotaPaisa,
     wallets: wallets.map((w) => ({
@@ -341,7 +462,29 @@ export async function processAiChat(
     { role: 'user', content: input.message },
   ];
 
-  const { content, providerUsed } = await callFreeLlmRouter(messages);
+  let content: string;
+  let providerUsed: string;
+
+  try {
+    const llmResult = await callFreeLlmRouter(messages);
+    content = llmResult.content;
+    providerUsed = llmResult.providerUsed;
+  } catch {
+    // Fallback to deterministic local ledger coach if no external AI key is configured or rate-limited
+    const local = buildLocalFallbackReply(input.message, contextPayload);
+    const localDrafts: AiActionDraftDto[] = [];
+    for (const proposed of local.proposedActions) {
+      const created = await createValidatedDraft(userId, proposed);
+      if (created) {
+        localDrafts.push(created);
+      }
+    }
+    return {
+      reply: local.reply,
+      providerUsed: 'finlo-local',
+      drafts: localDrafts,
+    };
+  }
 
   let parsedJson: unknown;
   try {

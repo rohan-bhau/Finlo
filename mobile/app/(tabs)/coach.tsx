@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch } from 'react-redux';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -20,6 +21,9 @@ import { Check, Mic, Send, Square, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type AiActionDraftDto } from '@finlo/shared';
 import { AppHeader } from '../../src/components/AppHeader';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { extractApiErrorMessage } from '../../src/lib/errorMessage';
+import type { AppDispatch } from '../../src/store';
+import { showToast } from '../../src/store/toastSlice';
 import {
   useAiChatMutation,
   useAiTranscribeMutation,
@@ -42,6 +46,7 @@ const QUICK_PROMPTS = [
 ];
 
 export default function AiCoachScreen(): JSX.Element {
+  const dispatch = useDispatch<AppDispatch>();
   const { colors } = useAppTheme();
   const { data: insightRes } = useGetAiInsightsQuery();
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
@@ -85,8 +90,10 @@ export default function AiCoachScreen(): JSX.Element {
           drafts: res.data.drafts,
         },
       ]);
-    } catch {
-      setError('Coach is unavailable right now. Check server AI provider keys or network.');
+    } catch (err: unknown) {
+      const msg = extractApiErrorMessage(err, 'Unable to reach Coach right now. Try again.');
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -146,8 +153,14 @@ export default function AiCoachScreen(): JSX.Element {
     try {
       await confirmDraft(draftId).unwrap();
       setDraftStates((prev) => ({ ...prev, [draftId]: 'CONFIRMED' }));
-    } catch {
-      setError('Could not confirm action (it may have expired or target month is locked).');
+      dispatch(showToast({ variant: 'success', message: 'Saved to your ledger' }));
+    } catch (err: unknown) {
+      const msg = extractApiErrorMessage(
+        err,
+        'Could not confirm action (it may have expired or target month is locked).'
+      );
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -156,6 +169,7 @@ export default function AiCoachScreen(): JSX.Element {
       await cancelDraft(draftId).unwrap();
     } finally {
       setDraftStates((prev) => ({ ...prev, [draftId]: 'CANCELLED' }));
+      dispatch(showToast({ variant: 'info', message: 'Draft cancelled' }));
     }
   }
 

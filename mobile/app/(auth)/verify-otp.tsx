@@ -11,6 +11,7 @@ import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch, RootState } from '../../src/store';
 import { useResendOtpMutation, useVerifyLoginOtpMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
+import { showToast } from '../../src/store/toastSlice';
 
 export default function VerifyOtpScreen(): JSX.Element {
   const router = useRouter();
@@ -69,8 +70,11 @@ export default function VerifyOtpScreen(): JSX.Element {
         saveStoredUser(response.data.user),
       ]);
       dispatch(setAuthenticated(response.data.user));
+      dispatch(showToast({ variant: 'success', message: 'Signed in successfully' }));
     } catch (err: unknown) {
-      setError(extractApiErrorMessage(err, 'Verification failed. Check the code and try again.'));
+      const msg = extractApiErrorMessage(err, 'Verification failed. Check the code and try again.');
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 

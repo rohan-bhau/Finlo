@@ -17,6 +17,7 @@ import { saveStoredToken, saveStoredUser } from '../../src/lib/tokenStorage';
 import type { AppDispatch } from '../../src/store';
 import { useGoogleNativeLoginMutation, useRegisterMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
+import { showToast } from '../../src/store/toastSlice';
 
 export default function RegisterScreen(): JSX.Element {
   const router = useRouter();
@@ -49,9 +50,12 @@ export default function RegisterScreen(): JSX.Element {
     try {
       const response = await register(parsed.data).unwrap();
       dispatch(setPendingOtp(response.data));
+      dispatch(showToast({ variant: 'success', message: 'Account created! Enter the OTP sent to your email.' }));
       router.push('/(auth)/verify-otp');
     } catch (err: unknown) {
-      setServerError(extractApiErrorMessage(err, 'Unable to create account. Try again.'));
+      const msg = extractApiErrorMessage(err, 'Unable to create account. Try again.');
+      setServerError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -64,7 +68,9 @@ export default function RegisterScreen(): JSX.Element {
         return;
       }
       if (!result.idToken) {
-        setServerError(result.error ?? 'Google sign-up failed.');
+        const msg = result.error ?? 'Google sign-up failed.';
+        setServerError(msg);
+        dispatch(showToast({ variant: 'info', message: msg }));
         return;
       }
       const response = await googleNativeLogin({ idToken: result.idToken }).unwrap();
@@ -73,8 +79,11 @@ export default function RegisterScreen(): JSX.Element {
         saveStoredUser(response.data.user),
       ]);
       dispatch(setAuthenticated(response.data.user));
+      dispatch(showToast({ variant: 'success', message: 'Account ready with Google' }));
     } catch (err: unknown) {
-      setServerError(extractApiErrorMessage(err, 'Google sign-up failed. Try again.'));
+      const msg = extractApiErrorMessage(err, 'Google sign-up failed. Try again.');
+      setServerError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     } finally {
       setIsGoogleLoading(false);
     }

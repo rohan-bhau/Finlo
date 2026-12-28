@@ -22,6 +22,7 @@ import type { AppDispatch, RootState } from '../store';
 import { baseApi } from '../store/api';
 import { useLogoutMutation } from '../store/authApi';
 import { setUnauthenticated } from '../store/authSlice';
+import { showToast } from '../store/toastSlice';
 import { closeDrawer } from '../store/uiSlice';
 import { useAppTheme } from '../hooks/useAppTheme';
 
@@ -74,6 +75,7 @@ export function RightSidebarDrawer(): JSX.Element {
       await clearStoredToken();
       dispatch(setUnauthenticated());
       dispatch(baseApi.util.resetApiState());
+      dispatch(showToast({ variant: 'info', message: 'Signed out' }));
     }
   }
 

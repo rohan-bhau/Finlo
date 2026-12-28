@@ -24,7 +24,7 @@ function getConfiguredProviders(): ProviderConfig[] {
       name: 'cerebras',
       url: 'https://api.cerebras.ai/v1/chat/completions',
       apiKey: env.CEREBRAS_API_KEY,
-      model: 'gpt-oss-120b',
+      model: 'llama-3.3-70b',
     });
   }
 
@@ -33,7 +33,7 @@ function getConfiguredProviders(): ProviderConfig[] {
       name: 'groq',
       url: 'https://api.groq.com/openai/v1/chat/completions',
       apiKey: env.GROQ_API_KEY,
-      model: 'openai/gpt-oss-20b',
+      model: 'llama-3.3-70b-versatile',
     });
   }
 
@@ -106,13 +106,19 @@ export async function callFreeLlmRouter(
       const json = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
-      const content = json.choices?.[0]?.message?.content;
-      if (!content) {
+      const rawContent = json.choices?.[0]?.message?.content?.trim();
+      if (!rawContent) {
         lastError = new Error(`Empty response from ${provider.name}`);
         continue;
       }
 
-      return { content, providerUsed: provider.name };
+      const cleaned = rawContent
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      return { content: cleaned, providerUsed: provider.name };
     } catch (err) {
       logger.warn({ provider: provider.name, err }, 'LLM provider error; falling back');
       lastError = err;

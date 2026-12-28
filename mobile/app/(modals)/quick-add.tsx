@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch } from 'react-redux';
 import { X } from 'lucide-react-native';
 import {
   calculateCashoutCharge,
@@ -22,6 +23,10 @@ import {
   type WalletType,
 } from '@finlo/shared';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { extractApiErrorMessage } from '../../src/lib/errorMessage';
+import type { AppDispatch } from '../../src/store';
+import { showToast } from '../../src/store/toastSlice';
 import {
   useCreateExpenseMutation,
   useCreateIncomeMutation,
@@ -46,6 +51,8 @@ function mapWalletTypeToProvider(type: WalletType): ChargeProvider | null {
 
 export default function QuickAddModal(): JSX.Element {
   const router = useRouter();
+  const dispatch = useDispatch<AppDispatch>();
+  const { colors } = useAppTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const initialMode: EntryMode =
     params.mode === 'income' || params.mode === 'transfer' ? params.mode : 'expense';
@@ -163,42 +170,85 @@ export default function QuickAddModal(): JSX.Element {
   async function handleSubmit(): Promise<void> {
     setError(null);
     if (!amountPaisa || amountPaisa <= 0) {
-      setError('Enter an amount greater than 0');
+      const msg = 'Enter an amount greater than 0';
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
       return;
     }
     if (!selectedWalletId) {
-      setError('Select a wallet');
+      const msg = 'Select a wallet';
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
       return;
     }
 
     try {
       if (mode === 'expense') {
         if (!selectedCategoryId) {
-          setError('Select a category');
+          const msg = 'Select a category';
+          setError(msg);
+          dispatch(showToast({ variant: 'error', message: msg }));
           return;
         }
         if (!description.trim()) {
-          setError('Choose a description chip or type a short note');
+          const msg = 'Choose a description chip or type a short note';
+          setError(msg);
+          dispatch(showToast({ variant: 'error', message: msg }));
           return;
         }
-        await createExpense({
+        // Optimistic cache updates apply immediately; close modal right away for instant feel
+        const promise = createExpense({
           amountPaisa,
           walletId: selectedWalletId,
           categoryId: selectedCategoryId,
           description: description.trim(),
           createdVia: usedSuggestion ? 'QUICK_SUGGESTION' : 'MANUAL',
         }).unwrap();
+        dispatch(
+          showToast({
+            variant: 'success',
+            message: `Expense ${formatBdtFromPaisa(amountPaisa)} saved`,
+          })
+        );
+        router.back();
+        promise.catch((err: unknown) => {
+          dispatch(
+            showToast({
+              variant: 'error',
+              message: extractApiErrorMessage(err, 'Failed to save expense. Reverted.'),
+            })
+          );
+        });
+        return;
       } else if (mode === 'income') {
         const sourceName = sources.find((s) => s.id === selectedSourceId)?.name ?? 'Income';
-        await createIncome({
+        const promise = createIncome({
           amountPaisa,
           walletId: selectedWalletId,
           incomeSourceId: selectedSourceId,
           description: description.trim() || `Received from ${sourceName}`,
         }).unwrap();
+        dispatch(
+          showToast({
+            variant: 'success',
+            message: `Received ${formatBdtFromPaisa(amountPaisa)} recorded`,
+          })
+        );
+        router.back();
+        promise.catch((err: unknown) => {
+          dispatch(
+            showToast({
+              variant: 'error',
+              message: extractApiErrorMessage(err, 'Failed to record income. Reverted.'),
+            })
+          );
+        });
+        return;
       } else {
         if (!toWalletId || toWalletId === selectedWalletId) {
-          setError('Choose a different destination wallet');
+          const msg = 'Choose a different destination wallet';
+          setError(msg);
+          dispatch(showToast({ variant: 'error', message: msg }));
           return;
         }
         await createTransfer({
@@ -211,35 +261,45 @@ export default function QuickAddModal(): JSX.Element {
           chargeMode: selectedChargeMode !== 'NONE' ? selectedChargeMode : null,
           overrideChargePaisa: overridePaisa,
         }).unwrap();
+        dispatch(
+          showToast({
+            variant: 'success',
+            message: `Transfer ${formatBdtFromPaisa(amountPaisa)} completed`,
+          })
+        );
+        router.back();
       }
-
-      router.back();
-    } catch {
-      setError('Failed to save entry. Please check your connection and try again.');
+    } catch (err: unknown) {
+      const msg = extractApiErrorMessage(
+        err,
+        'Failed to save entry. Please check your connection and try again.'
+      );
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
   const isBusy = isSavingExpense || isSavingIncome || isSavingTransfer;
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
       >
-        <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 py-3">
-          <Text className="text-lg font-bold text-ink">New entry</Text>
+        <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <Text className="text-lg font-bold text-ink dark:text-slate-50">New entry</Text>
           <Pressable
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel="Close"
             className="h-10 w-10 items-center justify-center rounded-full"
           >
-            <X size={22} color="#0F172A" />
+            <X size={22} color={colors.ink} />
           </Pressable>
         </View>
 
-        <View className="flex-row gap-2 bg-surface px-4 pb-3 pt-2">
+        <View className="flex-row gap-2 bg-surface px-4 pb-3 pt-2 dark:bg-slate-900">
           {(
             [
               { key: 'expense', label: 'Expense' },
@@ -255,12 +315,12 @@ export default function QuickAddModal(): JSX.Element {
               }}
               accessibilityRole="button"
               className={`flex-1 items-center rounded-lg py-2.5 ${
-                mode === tab.key ? 'bg-brand' : 'bg-surface-muted'
+                mode === tab.key ? 'bg-brand' : 'bg-surface-muted dark:bg-slate-800'
               }`}
             >
               <Text
                 className={`text-sm font-semibold ${
-                  mode === tab.key ? 'text-white' : 'text-ink-secondary'
+                  mode === tab.key ? 'text-white' : 'text-ink-secondary dark:text-slate-300'
                 }`}
               >
                 {tab.label}

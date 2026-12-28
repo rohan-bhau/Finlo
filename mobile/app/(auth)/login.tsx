@@ -17,6 +17,7 @@ import { saveStoredToken, saveStoredUser } from '../../src/lib/tokenStorage';
 import type { AppDispatch } from '../../src/store';
 import { useGoogleNativeLoginMutation, useLoginInitMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
+import { showToast } from '../../src/store/toastSlice';
 
 export default function LoginScreen(): JSX.Element {
   const router = useRouter();
@@ -48,11 +49,15 @@ export default function LoginScreen(): JSX.Element {
     try {
       const response = await loginInit(parsed.data).unwrap();
       dispatch(setPendingOtp(response.data));
+      dispatch(showToast({ variant: 'info', message: 'Verification code sent to your email' }));
       router.push('/(auth)/verify-otp');
     } catch (err: unknown) {
-      setServerError(
-        extractApiErrorMessage(err, 'Unable to sign in. Check your credentials and try again.')
+      const msg = extractApiErrorMessage(
+        err,
+        'Unable to sign in. Check your credentials and try again.'
       );
+      setServerError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     }
   }
 
@@ -65,7 +70,9 @@ export default function LoginScreen(): JSX.Element {
         return;
       }
       if (!result.idToken) {
-        setServerError(result.error ?? 'Google sign-in failed.');
+        const msg = result.error ?? 'Google sign-in failed.';
+        setServerError(msg);
+        dispatch(showToast({ variant: 'info', message: msg }));
         return;
       }
       const response = await googleNativeLogin({ idToken: result.idToken }).unwrap();
@@ -74,8 +81,11 @@ export default function LoginScreen(): JSX.Element {
         saveStoredUser(response.data.user),
       ]);
       dispatch(setAuthenticated(response.data.user));
+      dispatch(showToast({ variant: 'success', message: 'Signed in with Google' }));
     } catch (err: unknown) {
-      setServerError(extractApiErrorMessage(err, 'Google sign-in failed. Try again.'));
+      const msg = extractApiErrorMessage(err, 'Google sign-in failed. Try again.');
+      setServerError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
     } finally {
       setIsGoogleLoading(false);
     }

@@ -164,15 +164,26 @@ export async function resolveWritableLedgerForDate(
   occurredAt: Date,
   now: Date = new Date()
 ): Promise<MonthLedger> {
+  const currentYearMonth = getYearMonthInTimezone(now, userTimezone);
+  const targetYearMonth = getYearMonthInTimezone(occurredAt, userTimezone);
+
+  // Fast-path: if writing to the current OPEN month, skip full status sync and wallet snapshot
+  if (targetYearMonth === currentYearMonth) {
+    const fastExisting = await tx.monthLedger.findUnique({
+      where: { userId_yearMonth: { userId, yearMonth: targetYearMonth } },
+    });
+    if (fastExisting && fastExisting.status === 'OPEN') {
+      return fastExisting;
+    }
+  }
+
   await syncMonthStatuses(tx, userId, userTimezone, now);
 
-  const targetYearMonth = getYearMonthInTimezone(occurredAt, userTimezone);
   const existing = await tx.monthLedger.findUnique({
     where: { userId_yearMonth: { userId, yearMonth: targetYearMonth } },
   });
 
   if (!existing) {
-    const currentYearMonth = getYearMonthInTimezone(now, userTimezone);
     if (targetYearMonth < currentYearMonth) {
       throw new AppError(
         403,
