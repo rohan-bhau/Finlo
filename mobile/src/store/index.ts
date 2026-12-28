@@ -13,7 +13,8 @@ export const store = configureStore({
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
-      serializableCheck: true,
+      immutableCheck: false,
+      serializableCheck: false,
     }).concat(baseApi.middleware),
 });
 

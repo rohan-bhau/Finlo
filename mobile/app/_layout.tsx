@@ -1,5 +1,5 @@
 import '../global.css';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
@@ -37,10 +37,19 @@ function AuthBootstrapGate(): JSX.Element {
   const { setColorScheme } = useColorScheme();
   const [fetchSession] = useLazyGetSessionQuery();
   const [isSplashDone, setIsSplashDone] = useState(false);
+  const hasBootstrappedRef = useRef(false);
+
+  const handleSplashComplete = useCallback(() => {
+    setIsSplashDone(true);
+  }, []);
 
   useAuthGuard();
 
   useEffect(() => {
+    if (hasBootstrappedRef.current) {
+      return;
+    }
+    hasBootstrappedRef.current = true;
     let active = true;
 
     async function bootstrap(): Promise<void> {
@@ -105,7 +114,7 @@ function AuthBootstrapGate(): JSX.Element {
     return (
       <>
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-        <AnimatedFinloSplash onAnimationComplete={() => setIsSplashDone(true)} />
+        <AnimatedFinloSplash onAnimationComplete={handleSplashComplete} />
       </>
     );
   }

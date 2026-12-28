@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -15,6 +15,9 @@ interface AnimatedFinloSplashProps {
 export function AnimatedFinloSplash({
   onAnimationComplete,
 }: AnimatedFinloSplashProps): JSX.Element {
+  const onCompleteRef = useRef(onAnimationComplete);
+  onCompleteRef.current = onAnimationComplete;
+
   const badgeScale = useSharedValue(0.88);
   const badgeOpacity = useSharedValue(0);
   const stemScaleY = useSharedValue(0);
@@ -30,14 +33,11 @@ export function AnimatedFinloSplash({
     topBarScaleX.value = withDelay(240, withTiming(1, { duration: 160, easing: ease }));
     bottomBarScaleX.value = withDelay(350, withTiming(1, { duration: 160, easing: ease }));
 
-    if (!onAnimationComplete) {
-      return;
-    }
     const timer = setTimeout(() => {
-      onAnimationComplete();
+      onCompleteRef.current?.();
     }, 580);
     return () => clearTimeout(timer);
-  }, [badgeOpacity, badgeScale, stemScaleY, topBarScaleX, bottomBarScaleX, onAnimationComplete]);
+  }, [badgeOpacity, badgeScale, stemScaleY, topBarScaleX, bottomBarScaleX]);
 
   const badgeStyle = useAnimatedStyle(() => ({
     opacity: badgeOpacity.value,
