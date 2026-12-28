@@ -203,38 +203,46 @@ export default function HomeDashboardScreen(): JSX.Element {
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'expense' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
               >
-                <Plus size={16} color="#DC2626" />
-                <Text className="text-xs font-semibold text-ink">Expense</Text>
+                <Plus size={14} color="#DC2626" />
+                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                  Expense
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() =>
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'income' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
               >
-                <ArrowDownLeft size={16} color="#059669" />
-                <Text className="text-xs font-semibold text-ink">Receive</Text>
+                <ArrowDownLeft size={14} color="#059669" />
+                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                  Receive
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() =>
                   router.push({ pathname: '/(modals)/quick-add', params: { mode: 'transfer' } })
                 }
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
               >
-                <ArrowLeftRight size={16} color="#2563EB" />
-                <Text className="text-xs font-semibold text-ink">Cash-out</Text>
+                <ArrowLeftRight size={14} color="#2563EB" />
+                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                  Cash-out
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push('/(tabs)/coach')}
                 accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface py-3"
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg border border-surface-border bg-surface px-1.5 py-3"
               >
-                <Mic size={16} color="#059669" />
-                <Text className="text-xs font-semibold text-ink">Voice</Text>
+                <Mic size={14} color="#059669" />
+                <Text numberOfLines={1} className="text-[11px] font-semibold text-ink">
+                  Voice
+                </Text>
               </Pressable>
             </View>
 

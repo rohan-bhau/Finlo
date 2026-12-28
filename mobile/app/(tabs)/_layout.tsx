@@ -1,7 +1,14 @@
 import { Tabs } from 'expo-router';
+import { useSelector } from 'react-redux';
 import { CalendarDays, Home, ListOrdered, MessageSquare } from 'lucide-react-native';
+import type { RootState } from '../../src/store';
 
-export default function TabsLayout(): JSX.Element {
+export default function TabsLayout(): JSX.Element | null {
+  const status = useSelector((state: RootState) => state.auth.status);
+  if (status !== 'authenticated') {
+    return null;
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -11,8 +18,8 @@ export default function TabsLayout(): JSX.Element {
         tabBarStyle: {
           borderTopColor: '#E2E8F0',
           backgroundColor: '#FFFFFF',
-          height: 60,
-          paddingBottom: 6,
+          height: 68,
+          paddingBottom: 10,
           paddingTop: 6,
         },
       }}

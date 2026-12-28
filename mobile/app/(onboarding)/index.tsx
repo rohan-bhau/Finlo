@@ -23,7 +23,10 @@ function detectDeviceTimezone(): string {
 export default function OnboardingScreen(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const user = useSelector((state: RootState) => state.auth.user);
-  const { data, isLoading, isError, refetch } = useGetWalletsQuery();
+  const authStatus = useSelector((state: RootState) => state.auth.status);
+  const { data, isLoading, isError, refetch } = useGetWalletsQuery(undefined, {
+    skip: authStatus !== 'authenticated',
+  });
   const [completeOnboarding, { isLoading: isSaving }] = useCompleteOnboardingMutation();
 
   const [balances, setBalances] = useState<Record<string, string>>({});
