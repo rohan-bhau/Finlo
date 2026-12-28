@@ -3,15 +3,17 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { Moon, Sun } from 'lucide-react-native';
 import { useDispatch } from 'react-redux';
 import { loginInitSchema } from '@finlo/shared';
 import { FinloLogo } from '../../src/components/FinloLogo';
 import { FormInput } from '../../src/components/FormInput';
 import { GoogleAuthButton } from '../../src/components/GoogleAuthButton';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import { signInWithGoogleOAuth } from '../../src/lib/googleAuth';
-import { saveStoredToken } from '../../src/lib/tokenStorage';
+import { saveStoredToken, saveStoredUser } from '../../src/lib/tokenStorage';
 import type { AppDispatch } from '../../src/store';
 import { useLazyGetSessionQuery, useLoginInitMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
@@ -19,6 +21,7 @@ import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
 export default function LoginScreen(): JSX.Element {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
+  const { mode, colors, switchTheme } = useAppTheme();
   const [loginInit, { isLoading }] = useLoginInitMutation();
   const [fetchSession] = useLazyGetSessionQuery();
 
@@ -67,6 +70,7 @@ export default function LoginScreen(): JSX.Element {
       }
       await saveStoredToken(result.token);
       const session = await fetchSession().unwrap();
+      await saveStoredUser(session.data.user);
       dispatch(setAuthenticated(session.data.user));
     } catch {
       setServerError('Google sign-in failed. Try again.');
@@ -76,7 +80,22 @@ export default function LoginScreen(): JSX.Element {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
+      <View className="flex-row justify-end px-5 pt-2">
+        <Pressable
+          onPress={() => switchTheme(mode === 'dark' ? 'light' : 'dark')}
+          accessibilityRole="button"
+          accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="h-10 w-10 items-center justify-center rounded-full border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900"
+        >
+          {mode === 'dark' ? (
+            <Sun size={18} color="#FBBF24" />
+          ) : (
+            <Moon size={18} color={colors.ink} />
+          )}
+        </Pressable>
+      </View>
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
@@ -84,15 +103,15 @@ export default function LoginScreen(): JSX.Element {
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
           keyboardShouldPersistTaps="handled"
-          className="px-6 py-8"
+          className="px-6 pb-8 pt-2"
         >
           <Animated.View entering={FadeIn.duration(220)}>
-            <View className="mb-7">
-              <FinloLogo size={46} showWordmark={false} />
-              <Text className="mt-5 text-2xl font-bold tracking-tight text-ink">
+            <View className="mb-7 items-center">
+              <FinloLogo size={52} showWordmark={false} />
+              <Text className="mt-5 text-center text-2xl font-bold tracking-tight text-ink dark:text-slate-50">
                 Sign in to Finlo
               </Text>
-              <Text className="mt-1.5 text-sm text-ink-secondary">
+              <Text className="mt-1.5 text-center text-sm text-ink-secondary dark:text-slate-400">
                 Track your wallets, cash-outs, and monthly flow.
               </Text>
             </View>
@@ -103,7 +122,7 @@ export default function LoginScreen(): JSX.Element {
               </View>
             ) : null}
 
-            <View className="rounded-2xl border border-surface-border bg-surface p-5">
+            <View className="rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
               <FormInput
                 label="Email"
                 value={email}
@@ -139,15 +158,17 @@ export default function LoginScreen(): JSX.Element {
                 onPress={() => void handleEmailLogin()}
               />
 
-              <Text className="mt-3 text-center text-xs text-ink-muted">
+              <Text className="mt-3 text-center text-xs text-ink-muted dark:text-slate-400">
                 A 6-digit verification code will be sent to your email.
               </Text>
             </View>
 
             <View className="my-6 flex-row items-center">
-              <View className="h-px flex-1 bg-surface-border" />
-              <Text className="mx-3 text-xs font-medium text-ink-muted">or continue with</Text>
-              <View className="h-px flex-1 bg-surface-border" />
+              <View className="h-px flex-1 bg-surface-border dark:bg-slate-800" />
+              <Text className="mx-3 text-xs font-medium text-ink-muted dark:text-slate-400">
+                or continue with
+              </Text>
+              <View className="h-px flex-1 bg-surface-border dark:bg-slate-800" />
             </View>
 
             <GoogleAuthButton
@@ -157,7 +178,7 @@ export default function LoginScreen(): JSX.Element {
             />
 
             <View className="mt-7 flex-row items-center justify-center gap-1">
-              <Text className="text-sm text-ink-secondary">New to Finlo?</Text>
+              <Text className="text-sm text-ink-secondary dark:text-slate-400">New to Finlo?</Text>
               <Link href="/(auth)/register" asChild>
                 <Pressable accessibilityRole="link">
                   <Text className="text-sm font-semibold text-brand">Create account</Text>

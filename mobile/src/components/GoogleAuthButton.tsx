@@ -45,16 +45,16 @@ export function GoogleAuthButton({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: isLoading }}
-      className={`h-12 flex-row items-center justify-center rounded-xl border border-surface-border bg-surface px-4 ${
-        isDisabled ? 'opacity-60' : 'active:bg-surface-muted'
+      className={`h-12 flex-row items-center justify-center rounded-xl border border-surface-border bg-surface px-4 dark:border-slate-700 dark:bg-slate-900 ${
+        isDisabled ? 'opacity-60' : 'active:bg-surface-muted dark:active:bg-slate-800'
       }`}
     >
       {isLoading ? (
-        <ActivityIndicator color="#0F172A" />
+        <ActivityIndicator color="#059669" />
       ) : (
         <View className="flex-row items-center gap-2.5">
           <GoogleIcon />
-          <Text className="text-sm font-semibold text-ink">{label}</Text>
+          <Text className="text-sm font-semibold text-ink dark:text-slate-100">{label}</Text>
         </View>
       )}
     </Pressable>

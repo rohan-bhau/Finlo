@@ -56,7 +56,7 @@ export default function ForgotPasswordScreen(): JSX.Element {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
@@ -66,8 +66,10 @@ export default function ForgotPasswordScreen(): JSX.Element {
           keyboardShouldPersistTaps="handled"
           className="px-6 py-8"
         >
-          <Text className="text-2xl font-bold text-ink">Reset password</Text>
-          <Text className="mt-2 text-sm text-ink-secondary">
+          <Text className="text-center text-2xl font-bold text-ink dark:text-slate-50">
+            Reset password
+          </Text>
+          <Text className="mt-2 text-center text-sm text-ink-secondary dark:text-slate-400">
             {step === 'email'
               ? 'Enter your email address to receive a 6-digit reset code.'
               : 'Enter the code from your email and choose a new password.'}

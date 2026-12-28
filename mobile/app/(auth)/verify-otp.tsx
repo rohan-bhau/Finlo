@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { loginVerifyOtpSchema } from '@finlo/shared';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
-import { saveStoredToken } from '../../src/lib/tokenStorage';
+import { saveStoredToken, saveStoredUser } from '../../src/lib/tokenStorage';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch, RootState } from '../../src/store';
 import { useResendOtpMutation, useVerifyLoginOtpMutation } from '../../src/store/authApi';
@@ -64,7 +64,10 @@ export default function VerifyOtpScreen(): JSX.Element {
 
     try {
       const response = await verifyOtp(parsed.data).unwrap();
-      await saveStoredToken(response.data.token);
+      await Promise.all([
+        saveStoredToken(response.data.token),
+        saveStoredUser(response.data.user),
+      ]);
       dispatch(setAuthenticated(response.data.user));
     } catch (err: unknown) {
       setError(extractApiErrorMessage(err, 'Verification failed. Check the code and try again.'));
@@ -91,13 +94,15 @@ export default function VerifyOtpScreen(): JSX.Element {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-muted">
+    <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1 justify-center px-6"
       >
-        <Text className="text-2xl font-bold text-ink">Verify your sign-in</Text>
-        <Text className="mt-2 text-sm text-ink-secondary">
+        <Text className="text-center text-2xl font-bold text-ink dark:text-slate-50">
+          Verify your sign-in
+        </Text>
+        <Text className="mt-2 text-center text-sm text-ink-secondary dark:text-slate-400">
           Enter the 6-digit code sent to {pendingOtp?.maskedEmail ?? 'your email'}.
         </Text>
 

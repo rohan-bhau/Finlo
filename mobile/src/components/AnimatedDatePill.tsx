@@ -41,7 +41,7 @@ export function AnimatedDatePill({ timezone = 'Asia/Dhaka' }: AnimatedDatePillPr
     const interval = setInterval(() => {
       setShowDay((prev) => !prev);
       setLabels(formatDateAndDay(timezone));
-    }, 3000);
+    }, 5200);
 
     return () => clearInterval(interval);
   }, [timezone]);
@@ -52,8 +52,8 @@ export function AnimatedDatePill({ timezone = 'Asia/Dhaka' }: AnimatedDatePillPr
     <View className="h-6 min-w-[96px] justify-center overflow-hidden rounded-full bg-brand-tint px-2.5 dark:bg-emerald-950">
       <Animated.View
         key={showDay ? 'day' : 'date'}
-        entering={FadeInDown.duration(340)}
-        exiting={FadeOutUp.duration(280)}
+        entering={FadeInDown.duration(460)}
+        exiting={FadeOutUp.duration(360)}
       >
         <Text
           numberOfLines={1}

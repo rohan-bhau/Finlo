@@ -23,19 +23,19 @@ export function AnimatedFinloSplash({
 
   useEffect(() => {
     const ease = Easing.out(Easing.cubic);
-    badgeOpacity.value = withTiming(1, { duration: 240, easing: ease });
-    badgeScale.value = withTiming(1, { duration: 280, easing: ease });
+    badgeOpacity.value = withTiming(1, { duration: 160, easing: ease });
+    badgeScale.value = withTiming(1, { duration: 200, easing: ease });
 
-    stemScaleY.value = withDelay(180, withTiming(1, { duration: 260, easing: ease }));
-    topBarScaleX.value = withDelay(380, withTiming(1, { duration: 220, easing: ease }));
-    bottomBarScaleX.value = withDelay(520, withTiming(1, { duration: 220, easing: ease }));
+    stemScaleY.value = withDelay(110, withTiming(1, { duration: 180, easing: ease }));
+    topBarScaleX.value = withDelay(240, withTiming(1, { duration: 160, easing: ease }));
+    bottomBarScaleX.value = withDelay(350, withTiming(1, { duration: 160, easing: ease }));
 
     if (!onAnimationComplete) {
       return;
     }
     const timer = setTimeout(() => {
       onAnimationComplete();
-    }, 950);
+    }, 580);
     return () => clearTimeout(timer);
   }, [badgeOpacity, badgeScale, stemScaleY, topBarScaleX, bottomBarScaleX, onAnimationComplete]);
 
@@ -60,7 +60,7 @@ export function AnimatedFinloSplash({
   }));
 
   return (
-    <View className="flex-1 items-center justify-center bg-surface">
+    <View className="flex-1 items-center justify-center bg-surface dark:bg-slate-950">
       <Animated.View
         style={[
           badgeStyle,

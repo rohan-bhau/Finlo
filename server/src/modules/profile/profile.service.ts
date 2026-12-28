@@ -13,6 +13,10 @@ import {
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { buildXlsxWorkbook } from '../../lib/xlsxBuilder.js';
+import {
+  invalidateSessionCacheById,
+  invalidateSessionCacheByUser,
+} from '../../middleware/auth.js';
 
 interface ExportTicketRecord {
   userId: string;
@@ -111,6 +115,7 @@ export async function changeUserPassword(
     return result.count;
   });
 
+  invalidateSessionCacheByUser(userId);
   return { changed: true, revokedOtherSessions: revoked };
 }
 
@@ -145,6 +150,7 @@ export async function revokeSessionById(
   }
 
   await prisma.session.delete({ where: { id: existing.id } });
+  invalidateSessionCacheById(existing.id);
   return { revoked: true };
 }
 
@@ -155,6 +161,7 @@ export async function revokeOtherSessions(
   const result = await prisma.session.deleteMany({
     where: { userId, id: { not: currentSessionId } },
   });
+  invalidateSessionCacheByUser(userId);
   return { revokedCount: result.count };
 }
 
@@ -185,6 +192,7 @@ export async function deleteUserAccount(
     await tx.user.delete({ where: { id: userId } });
   });
 
+  invalidateSessionCacheByUser(userId);
   return { deleted: true };
 }
 

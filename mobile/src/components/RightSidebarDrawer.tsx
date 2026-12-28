@@ -123,68 +123,38 @@ export function RightSidebarDrawer(): JSX.Element {
                   </Text>
                 </View>
               </View>
-              <Pressable
-                onPress={() => dispatch(closeDrawer())}
-                accessibilityRole="button"
-                accessibilityLabel="Close sidebar"
-                className="h-10 w-10 items-center justify-center rounded-full"
-              >
-                <X size={22} color={colors.ink} />
-              </Pressable>
+              <View className="flex-row items-center gap-1">
+                <Pressable
+                  onPress={() => switchTheme(mode === 'dark' ? 'light' : 'dark')}
+                  accessibilityRole="button"
+                  accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  className="h-9 w-9 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
+                >
+                  {mode === 'dark' ? (
+                    <Sun size={17} color="#FBBF24" />
+                  ) : (
+                    <Moon size={17} color={colors.ink} />
+                  )}
+                </Pressable>
+                <Pressable
+                  onPress={() => dispatch(closeDrawer())}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close sidebar"
+                  className="h-9 w-9 items-center justify-center rounded-full"
+                >
+                  <X size={21} color={colors.ink} />
+                </Pressable>
+              </View>
             </View>
 
             <ScrollView className="flex-1 px-4 pt-4">
-              <View className="mb-4 overflow-hidden rounded-xl border border-brand/30 bg-surface dark:border-emerald-900 dark:bg-slate-900">
+              <View className="mb-5 overflow-hidden rounded-xl border border-brand/30 bg-surface dark:border-emerald-900 dark:bg-slate-900">
                 <DrawerRow
                   label="How to use Finlo"
                   subtitle="Wallets, cash-out fees & 3-day lock guide"
                   icon={<BookOpen size={20} color={colors.brand} />}
                   onPress={() => navigateTo('/(settings)/guide')}
                 />
-              </View>
-
-              <View className="mb-5 rounded-xl border border-surface-border bg-surface p-3.5 dark:border-slate-800 dark:bg-slate-900">
-                <Text className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
-                  Appearance
-                </Text>
-                <View className="flex-row gap-2">
-                  <Pressable
-                    onPress={() => switchTheme('light')}
-                    accessibilityRole="button"
-                    className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2.5 ${
-                      mode === 'light'
-                        ? 'bg-brand'
-                        : 'border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
-                    }`}
-                  >
-                    <Sun size={16} color={mode === 'light' ? '#FFFFFF' : colors.inkSecondary} />
-                    <Text
-                      className={`text-sm font-semibold ${
-                        mode === 'light' ? 'text-white' : 'text-ink-secondary dark:text-slate-300'
-                      }`}
-                    >
-                      Light
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => switchTheme('dark')}
-                    accessibilityRole="button"
-                    className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2.5 ${
-                      mode === 'dark'
-                        ? 'bg-brand'
-                        : 'border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
-                    }`}
-                  >
-                    <Moon size={16} color={mode === 'dark' ? '#FFFFFF' : colors.inkSecondary} />
-                    <Text
-                      className={`text-sm font-semibold ${
-                        mode === 'dark' ? 'text-white' : 'text-ink-secondary dark:text-slate-300'
-                      }`}
-                    >
-                      Dark
-                    </Text>
-                  </Pressable>
-                </View>
               </View>
 
               <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">

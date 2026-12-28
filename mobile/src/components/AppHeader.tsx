@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { Bell, Menu } from 'lucide-react-native';
+import { Bell, Menu, Moon, Sun } from 'lucide-react-native';
 import type { AppDispatch, RootState } from '../store';
 import { openDrawer, openNotifications } from '../store/uiSlice';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -26,7 +26,7 @@ export function AppHeader({
 }: AppHeaderProps): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const user = useSelector((state: RootState) => state.auth.user);
-  const { colors } = useAppTheme();
+  const { mode, colors, switchTheme } = useAppTheme();
   const notifications = useLiveNotifications();
 
   const initial = (user?.name ?? user?.email ?? 'F').slice(0, 1).toUpperCase();
@@ -74,16 +74,29 @@ export function AppHeader({
         )}
       </View>
 
-      <View className="flex-row items-center gap-2.5">
+      <View className="flex-row items-center gap-2">
         {rightExtra}
+
+        <Pressable
+          onPress={() => switchTheme(mode === 'dark' ? 'light' : 'dark')}
+          accessibilityRole="button"
+          accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="h-10 w-10 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
+        >
+          {mode === 'dark' ? (
+            <Sun size={18} color="#FBBF24" />
+          ) : (
+            <Moon size={18} color={colors.ink} />
+          )}
+        </Pressable>
 
         <Pressable
           onPress={() => dispatch(openNotifications())}
           accessibilityRole="button"
           accessibilityLabel="Notifications"
-          className="relative h-11 w-11 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
+          className="relative h-10 w-10 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
         >
-          <Bell size={20} color={colors.ink} />
+          <Bell size={18} color={colors.ink} />
           {notifications.length > 0 ? (
             <View className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-danger" />
           ) : null}
@@ -93,11 +106,11 @@ export function AppHeader({
           onPress={() => dispatch(openDrawer())}
           accessibilityRole="button"
           accessibilityLabel="Open profile menu"
-          className="relative h-11 w-11 items-center justify-center rounded-full bg-brand"
+          className="relative h-10 w-10 items-center justify-center rounded-full bg-brand"
         >
-          <Text className="text-base font-bold text-white">{initial}</Text>
-          <View className="absolute -bottom-0.5 -right-0.5 h-5 w-5 items-center justify-center rounded-full border border-surface bg-ink dark:border-slate-900 dark:bg-slate-200">
-            <Menu size={11} color={colors.isDark ? '#0F172A' : '#FFFFFF'} />
+          <Text className="text-sm font-bold text-white">{initial}</Text>
+          <View className="absolute -bottom-0.5 -right-0.5 h-4 w-4 items-center justify-center rounded-full border border-surface bg-ink dark:border-slate-900 dark:bg-slate-200">
+            <Menu size={10} color={colors.isDark ? '#0F172A' : '#FFFFFF'} />
           </View>
         </Pressable>
       </View>

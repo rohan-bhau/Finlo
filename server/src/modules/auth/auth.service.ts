@@ -27,8 +27,13 @@ import {
   verifyOtpHash,
 } from '../../lib/otp.js';
 import { seedUserDefaults } from './auth.seed.js';
+import {
+  invalidateSessionCacheById,
+  invalidateSessionCacheByUser,
+} from '../../middleware/auth.js';
 
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Keep user signed in until manual sign-out or explicit session revocation
+const SESSION_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 
 function toAuthUserDto(user: User): AuthUserDto {
   return {
@@ -324,23 +329,29 @@ export async function completePasswordReset(input: ResetPasswordInput): Promise<
     await tx.session.deleteMany({ where: { userId: user.id } });
   });
 
+  invalidateSessionCacheByUser(user.id);
   return { reset: true };
 }
 
 export async function getAuthenticatedSessionUser(userId: string): Promise<AuthUserDto> {
-  const user = await prisma.$transaction(async (tx) => {
-    const found = await tx.user.findUnique({ where: { id: userId } });
-    if (!found) {
-      throw new AppError(401, ERROR_CODES.UNAUTHORIZED, 'Session invalid');
-    }
-    await seedUserDefaults(tx, found.id);
-    return found;
-  });
+  const found = await prisma.user.findUnique({ where: { id: userId } });
+  if (!found) {
+    throw new AppError(401, ERROR_CODES.UNAUTHORIZED, 'Session invalid');
+  }
 
-  return toAuthUserDto(user);
+  // Only seed defaults when a brand-new OAuth account has not yet been seeded
+  if (!found.hasCompletedOnboarding) {
+    const walletCount = await prisma.wallet.count({ where: { userId: found.id } });
+    if (walletCount === 0) {
+      await prisma.$transaction((tx) => seedUserDefaults(tx, found.id));
+    }
+  }
+
+  return toAuthUserDto(found);
 }
 
 export async function revokeCurrentSession(sessionId: string): Promise<{ loggedOut: true }> {
   await prisma.session.deleteMany({ where: { id: sessionId } });
+  invalidateSessionCacheById(sessionId);
   return { loggedOut: true };
 }

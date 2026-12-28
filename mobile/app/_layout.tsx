@@ -8,8 +8,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { store, type AppDispatch, type RootState } from '../src/store';
 import { useLazyGetSessionQuery } from '../src/store/authApi';
 import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
+import { ledgerApi } from '../src/store/ledgerApi';
+import { phase3Api } from '../src/store/phase3Api';
 import { loadStoredTheme, setThemeMode } from '../src/store/uiSlice';
-import { clearStoredToken, getStoredToken } from '../src/lib/tokenStorage';
+import {
+  clearStoredToken,
+  getStoredToken,
+  getStoredUser,
+  saveStoredUser,
+} from '../src/lib/tokenStorage';
 import { useAuthGuard } from '../src/hooks/useAuthGuard';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { AnimatedFinloSplash } from '../src/components/AnimatedFinloSplash';
@@ -30,13 +37,17 @@ function AuthBootstrapGate(): JSX.Element {
     let active = true;
 
     async function bootstrap(): Promise<void> {
-      const savedTheme = await loadStoredTheme();
+      const [savedTheme, token, cachedUser] = await Promise.all([
+        loadStoredTheme(),
+        getStoredToken(),
+        getStoredUser(),
+      ]);
+
       if (active) {
         dispatch(setThemeMode(savedTheme));
         setColorScheme(savedTheme);
       }
 
-      const token = await getStoredToken();
       if (!token) {
         if (active) {
           dispatch(setUnauthenticated());
@@ -44,15 +55,33 @@ function AuthBootstrapGate(): JSX.Element {
         return;
       }
 
+      // Immediately warm core data while splash plays so Home renders with zero wait
+      dispatch(phase3Api.util.prefetch('getDashboard', undefined, { ifOlderThan: 600 }));
+      dispatch(ledgerApi.util.prefetch('getWallets', undefined, { ifOlderThan: 600 }));
+      dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { ifOlderThan: 600 }));
+
+      if (cachedUser && active) {
+        dispatch(setAuthenticated(cachedUser));
+      }
+
       try {
         const response = await fetchSession().unwrap();
+        await saveStoredUser(response.data.user);
         if (active) {
           dispatch(setAuthenticated(response.data.user));
         }
-      } catch {
-        await clearStoredToken();
-        if (active) {
-          dispatch(setUnauthenticated());
+      } catch (err: unknown) {
+        const statusCode =
+          typeof err === 'object' && err !== null && 'status' in err
+            ? (err as { status?: unknown }).status
+            : undefined;
+
+        // Only sign out on genuine 401 invalid session; keep user signed in across offline/network blips
+        if (statusCode === 401 || !cachedUser) {
+          await clearStoredToken();
+          if (active) {
+            dispatch(setUnauthenticated());
+          }
         }
       }
     }
