@@ -32,3 +32,4 @@ Thumbs.db
 
 # Coverage & test output
 coverage/
+.vercel
