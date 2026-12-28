@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Audio } from 'expo-av';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
 import { Check, Mic, Send, Square, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type AiActionDraftDto } from '@finlo/shared';
 import {
@@ -46,7 +51,7 @@ export default function AiCoachScreen(): JSX.Element {
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftStates, setDraftStates] = useState<Record<string, 'CONFIRMED' | 'CANCELLED'>>({});
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const insights = insightRes?.data;
 
@@ -85,12 +90,11 @@ export default function AiCoachScreen(): JSX.Element {
   async function handleToggleRecording(): Promise<void> {
     setError(null);
 
-    if (isRecording && recordingRef.current) {
+    if (isRecording) {
       setIsRecording(false);
       try {
-        await recordingRef.current.stopAndUnloadAsync();
-        const uri = recordingRef.current.getURI();
-        recordingRef.current = null;
+        await audioRecorder.stop();
+        const uri = audioRecorder.uri;
         if (!uri) return;
 
         const fileResp = await fetch(uri);
@@ -117,19 +121,17 @@ export default function AiCoachScreen(): JSX.Element {
     }
 
     try {
-      const permission = await Audio.requestPermissionsAsync();
+      const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
         setError('Microphone permission is required for voice entry.');
         return;
       }
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
       });
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-      recordingRef.current = recording;
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
       setIsRecording(true);
     } catch {
       setError('Unable to start audio recording.');
