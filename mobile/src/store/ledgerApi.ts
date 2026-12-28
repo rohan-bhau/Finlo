@@ -7,6 +7,7 @@ import {
   type CreateIncomeInput,
   type CreateTransferInput,
   type CreateWalletInput,
+  type DashboardSummaryDto,
   type IncomeSourceDto,
   type ListTransactionsQuery,
   type MonthlyChargeUsageDto,
@@ -17,8 +18,8 @@ import {
   type WalletDto,
 } from '@finlo/shared';
 import { baseApi } from './api';
-import { phase3Api } from './phase3Api';
 import {
+  saveDashboardSnapshot,
   saveTransactionsSnapshot,
   saveWalletsSnapshot,
 } from '../lib/ledgerSnapshotCache';
@@ -29,6 +30,18 @@ function buildIdempotencyKey(): string {
 
 export const ledgerApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getDashboard: builder.query<ApiSuccessResponse<DashboardSummaryDto>, void>({
+      query: () => '/months/current/dashboard',
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          saveDashboardSnapshot(data);
+        } catch {
+          // Ignore snapshot write on failure
+        }
+      },
+      providesTags: ['Months', 'Wallets', 'Transactions'],
+    }),
     getWallets: builder.query<ApiSuccessResponse<{ wallets: WalletDto[] }>, void>({
       query: () => '/wallets',
       async onQueryStarted(_arg, { queryFulfilled }) {
@@ -135,7 +148,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           ),
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const s = draft.data;
               s.totalAvailablePaisa += arg.amountPaisa;
               s.totalReceivedPaisa += arg.amountPaisa;
@@ -181,7 +194,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           );
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const idx = draft.data.recentTransactions.findIndex((t) => t.id === tempId);
               if (idx !== -1) draft.data.recentTransactions[idx] = saved;
             })
@@ -212,7 +225,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           ),
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const s = draft.data;
               s.totalAvailablePaisa -= arg.amountPaisa;
               s.totalSpentPaisa += arg.amountPaisa;
@@ -258,7 +271,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           );
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const idx = draft.data.recentTransactions.findIndex((t) => t.id === tempId);
               if (idx !== -1) draft.data.recentTransactions[idx] = saved;
             })
@@ -294,7 +307,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           );
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const s = draft.data;
               s.totalAvailablePaisa -= chargePaisa;
               s.totalSpentPaisa += chargePaisa;
@@ -343,7 +356,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           );
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const idx = draft.data.recentTransactions.findIndex((item) => item.id === id);
               if (idx !== -1) draft.data.recentTransactions[idx] = updated;
             })
@@ -370,7 +383,7 @@ export const ledgerApi = baseApi.injectEndpoints({
             })
           ),
           dispatch(
-            phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+            ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
               const s = draft.data;
               const target = s.recentTransactions.find((t) => t.id === id);
               if (target) {
@@ -405,7 +418,7 @@ export const ledgerApi = baseApi.injectEndpoints({
               })
             );
             dispatch(
-              phase3Api.util.updateQueryData('getDashboard', undefined, (draft) => {
+              ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
                 draft.data.recentTransactions = draft.data.recentTransactions.filter(
                   (t) => t.id !== linkedId
                 );
@@ -422,6 +435,7 @@ export const ledgerApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetDashboardQuery,
   useGetWalletsQuery,
   useCreateWalletMutation,
   useCompleteOnboardingMutation,

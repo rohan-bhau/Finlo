@@ -1,8 +1,9 @@
-import { Dimensions } from 'react-native';
+import { useColorScheme } from 'nativewind';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../store';
 import {
-  startThemeTransition,
+  saveStoredTheme,
+  setThemeMode,
   type ThemeMode,
   type ThemeOrigin,
 } from '../store/uiSlice';
@@ -27,21 +28,20 @@ export function useAppTheme(): {
   switchTheme: (next: ThemeMode, origin?: ThemeOrigin) => void;
 } {
   const dispatch = useDispatch<AppDispatch>();
-  const mode = useSelector((state: RootState) => state.ui.themeMode);
+  const { colorScheme, setColorScheme } = useColorScheme();
+  const reduxMode = useSelector((state: RootState) => state.ui.themeMode);
+
+  // Derive active theme from NativeWind's colorScheme so header, body, and bottom tab bar switch on the exact same frame
+  const mode: ThemeMode = (colorScheme ?? reduxMode) === 'dark' ? 'dark' : 'light';
   const isDark = mode === 'dark';
 
-  function switchTheme(next: ThemeMode, origin?: ThemeOrigin): void {
+  function switchTheme(next: ThemeMode, _origin?: ThemeOrigin): void {
     if (next === mode) {
       return;
     }
-    const { width } = Dimensions.get('window');
-    dispatch(
-      startThemeTransition({
-        target: next,
-        x: origin?.x ?? width - 110,
-        y: origin?.y ?? 64,
-      })
-    );
+    setColorScheme(next);
+    dispatch(setThemeMode(next));
+    void saveStoredTheme(next);
   }
 
   return {

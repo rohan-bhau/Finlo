@@ -1,5 +1,6 @@
 import '../global.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
@@ -28,7 +29,6 @@ import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { AnimatedFinloSplash } from '../src/components/AnimatedFinloSplash';
 import { RightSidebarDrawer } from '../src/components/RightSidebarDrawer';
 import { NotificationsSheet } from '../src/components/NotificationsSheet';
-import { ThemeTransitionOverlay } from '../src/components/ThemeTransitionOverlay';
 import { ToastHost } from '../src/components/ToastHost';
 
 function AuthBootstrapGate(): JSX.Element {
@@ -77,7 +77,7 @@ function AuthBootstrapGate(): JSX.Element {
 
       // Hydrate RTK Query cache from local disk snapshots for 0ms instant Home & Hisab render
       if (snapshots.dashboard) {
-        void dispatch(phase3Api.util.upsertQueryData('getDashboard', undefined, snapshots.dashboard));
+        void dispatch(ledgerApi.util.upsertQueryData('getDashboard', undefined, snapshots.dashboard));
       }
       if (snapshots.wallets) {
         void dispatch(ledgerApi.util.upsertQueryData('getWallets', undefined, snapshots.wallets));
@@ -89,7 +89,7 @@ function AuthBootstrapGate(): JSX.Element {
       }
 
       // Silently revalidate fresh data from server in parallel while splash plays
-      dispatch(phase3Api.util.prefetch('getDashboard', undefined, { force: true }));
+      dispatch(ledgerApi.util.prefetch('getDashboard', undefined, { force: true }));
       dispatch(ledgerApi.util.prefetch('getWallets', undefined, { force: true }));
       dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { force: true }));
 
@@ -135,7 +135,7 @@ function AuthBootstrapGate(): JSX.Element {
   }
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -149,9 +149,8 @@ function AuthBootstrapGate(): JSX.Element {
           <NotificationsSheet />
         </>
       ) : null}
-      <ThemeTransitionOverlay />
       <ToastHost />
-    </>
+    </View>
   );
 }
 

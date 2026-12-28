@@ -143,9 +143,10 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'audio/webm': 'webm',
 };
 
-export async function transcribeAudioWithGroqWhisper(
-  audioBase64: string,
-  mimeType: string
+export async function transcribeAudioBufferWithGroqWhisper(
+  audioBuffer: Buffer,
+  mimeType: string,
+  filename?: string
 ): Promise<{ transcript: string }> {
   if (!env.GROQ_API_KEY) {
     throw new AppError(
@@ -155,14 +156,14 @@ export async function transcribeAudioWithGroqWhisper(
     );
   }
 
-  const audioBuffer = Buffer.from(audioBase64, 'base64');
   if (audioBuffer.byteLength === 0 || audioBuffer.byteLength > 5 * 1024 * 1024) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Audio clip must be under 5MB');
   }
 
   const ext = MIME_EXTENSIONS[mimeType] ?? 'm4a';
+  const safeName = filename && /\.[a-z0-9]+$/i.test(filename) ? filename : `voice.${ext}`;
   const form = new FormData();
-  form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
+  form.append('file', new Blob([new Uint8Array(audioBuffer)], { type: mimeType }), safeName);
   form.append('model', 'whisper-large-v3-turbo');
   form.append(
     'prompt',
@@ -191,4 +192,12 @@ export async function transcribeAudioWithGroqWhisper(
 
   const data = (await response.json()) as { text?: string };
   return { transcript: (data.text ?? '').trim() };
+}
+
+export async function transcribeAudioWithGroqWhisper(
+  audioBase64: string,
+  mimeType: string
+): Promise<{ transcript: string }> {
+  const audioBuffer = Buffer.from(audioBase64, 'base64');
+  return transcribeAudioBufferWithGroqWhisper(audioBuffer, mimeType);
 }

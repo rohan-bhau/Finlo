@@ -6,7 +6,6 @@ import type {
   ChargeRuleDto,
   CreateCategoryInput,
   CreateIncomeSourceInput,
-  DashboardSummaryDto,
   DeleteAccountInput,
   ExportQueryInput,
   IncomeSourceDto,
@@ -23,22 +22,9 @@ import type {
 } from '@finlo/shared';
 import { baseApi } from './api';
 import { ledgerApi } from './ledgerApi';
-import { saveDashboardSnapshot } from '../lib/ledgerSnapshotCache';
 
 export const phase3Api = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getDashboard: builder.query<ApiSuccessResponse<DashboardSummaryDto>, void>({
-      query: () => '/months/current/dashboard',
-      async onQueryStarted(_arg, { queryFulfilled }) {
-        try {
-          const { data } = await queryFulfilled;
-          saveDashboardSnapshot(data);
-        } catch {
-          // Ignore snapshot write on failure
-        }
-      },
-      providesTags: ['Months', 'Wallets', 'Transactions'],
-    }),
     getMonthCards: builder.query<ApiSuccessResponse<{ months: MonthCardDto[] }>, void>({
       query: () => '/months',
       providesTags: ['Months', 'Transactions'],
@@ -331,8 +317,9 @@ export const phase3Api = baseApi.injectEndpoints({
   }),
 });
 
+export { useGetDashboardQuery } from './ledgerApi';
+
 export const {
-  useGetDashboardQuery,
   useGetMonthCardsQuery,
   useGetMonthDetailQuery,
   useGetBudgetsQuery,

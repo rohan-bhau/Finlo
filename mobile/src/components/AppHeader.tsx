@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useDispatch, useSelector } from 'react-redux';
 import { Bell, Menu, Moon, Sun } from 'lucide-react-native';
 import type { AppDispatch, RootState } from '../store';
@@ -88,11 +89,13 @@ export function AppHeader({
           accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           className="h-10 w-10 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
         >
-          {mode === 'dark' ? (
-            <Sun size={18} color="#FBBF24" />
-          ) : (
-            <Moon size={18} color={colors.ink} />
-          )}
+          <Animated.View key={mode} entering={ZoomIn.duration(220)}>
+            {mode === 'dark' ? (
+              <Sun size={18} color="#FBBF24" />
+            ) : (
+              <Moon size={18} color={colors.ink} />
+            )}
+          </Animated.View>
         </Pressable>
 
         <Pressable

@@ -60,25 +60,54 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return parts.join('');
 }
 
-// XHR reliably reads local file:// URIs on Android React Native where fetch() can fail
-function readAudioUriAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
-  if (Platform.OS === 'web') {
-    return fetch(uri).then((r) => r.arrayBuffer());
+function normalizeLocalUri(uri: string): string {
+  if (
+    uri.startsWith('file://') ||
+    uri.startsWith('content://') ||
+    uri.startsWith('http://') ||
+    uri.startsWith('https://') ||
+    uri.startsWith('blob:')
+  ) {
+    return uri;
   }
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', uri, true);
-    xhr.responseType = 'arraybuffer';
-    xhr.onload = () => {
-      if (xhr.response instanceof ArrayBuffer) {
-        resolve(xhr.response);
-      } else {
-        reject(new Error('Empty audio buffer'));
-      }
+  return `file://${uri}`;
+}
+
+// Read local recording as base64 using Expo's native FileSystem on mobile (avoids RN FormData & XHR file:// bugs)
+async function readAudioAsBase64(rawUri: string): Promise<string> {
+  const uri = normalizeLocalUri(rawUri);
+  if (Platform.OS === 'web') {
+    const resp = await fetch(uri);
+    const buf = await resp.arrayBuffer();
+    return arrayBufferToBase64(buf);
+  }
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fsLegacy = require('expo-file-system/legacy') as {
+      readAsStringAsync?: (fileUri: string, options?: { encoding?: string }) => Promise<string>;
     };
-    xhr.onerror = () => reject(new Error('Failed to read local recording'));
-    xhr.send();
-  });
+    if (fsLegacy?.readAsStringAsync) {
+      const b64 = await fsLegacy.readAsStringAsync(uri, { encoding: 'base64' });
+      if (b64 && b64.length > 0) {
+        return b64;
+      }
+    }
+  } catch {
+    // Fall through to expo-file-system File API
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fsNext = require('expo-file-system') as {
+    File?: new (fileUri: string) => { arrayBuffer: () => Promise<ArrayBuffer> };
+  };
+  if (fsNext?.File) {
+    const file = new fsNext.File(uri);
+    const buf = await file.arrayBuffer();
+    return arrayBufferToBase64(buf);
+  }
+
+  throw new Error('Unable to read recorded audio file on this device.');
 }
 
 function formatDuration(seconds: number): string {
@@ -101,9 +130,11 @@ export default function AiCoachScreen(): JSX.Element {
   const { fs } = useFontScale();
   const { data: insightRes } = useGetAiInsightsQuery();
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
-  const [transcribe, { isLoading: isTranscribing }] = useAiTranscribeMutation();
+  const [transcribe, { isLoading: isTranscribingApi }] = useAiTranscribeMutation();
+  const [isUploadingVoice, setIsUploadingVoice] = useState(false);
   const [confirmDraft, { isLoading: isConfirming }] = useConfirmAiDraftMutation();
   const [cancelDraft] = useCancelAiDraftMutation();
+  const isTranscribing = isTranscribingApi || isUploadingVoice;
 
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [inputText, setInputText] = useState('');
@@ -204,37 +235,43 @@ export default function AiCoachScreen(): JSX.Element {
   async function handleFinishRecording(): Promise<void> {
     setIsRecording(false);
     setError(null);
+    setIsUploadingVoice(true);
     try {
       await audioRecorder.stop();
       const status = audioRecorder.getStatus();
-      const uri = audioRecorder.uri ?? status?.url;
-      if (!uri) {
+      const rawUri = audioRecorder.uri ?? status?.url;
+      if (!rawUri) {
         dispatch(showToast({ variant: 'error', message: 'No audio file was captured.' }));
         return;
       }
 
-      const arrayBuf = await readAudioUriAsArrayBuffer(uri);
-      if (arrayBuf.byteLength < 500) {
-        dispatch(showToast({ variant: 'error', message: 'Recording too short. Speak for 2+ seconds.' }));
-        return;
+      const uri = normalizeLocalUri(rawUri);
+      const isWebm = uri.toLowerCase().endsWith('.webm');
+      const mimeType = isWebm ? 'audio/webm' : 'audio/m4a';
+
+      const base64 = await readAudioAsBase64(uri);
+      if (!base64 || base64.length < 100) {
+        throw new Error('Recorded audio file was empty. Speak clearly and try again.');
       }
 
-      const base64 = arrayBufferToBase64(arrayBuf);
-      const mimeType = uri.toLowerCase().endsWith('.webm') ? 'audio/webm' : 'audio/m4a';
       const res = await transcribe({ audioBase64: base64, mimeType }).unwrap();
-      if (res.data.transcript) {
-        setInputText((prev) => (prev ? `${prev} ${res.data.transcript}` : res.data.transcript));
+      const transcript = res.data.transcript;
+
+      if (transcript) {
+        setInputText((prev) => (prev ? `${prev} ${transcript}` : transcript));
         dispatch(showToast({ variant: 'success', message: 'Voice transcribed' }));
       } else {
         dispatch(showToast({ variant: 'info', message: 'Could not hear speech clearly.' }));
       }
     } catch (err: unknown) {
-      const msg = extractApiErrorMessage(
-        err,
-        'Voice transcription failed. Make sure GROQ_API_KEY is set in server/.env.'
-      );
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : extractApiErrorMessage(err, 'Voice transcription failed. Try again.');
       setError(msg);
       dispatch(showToast({ variant: 'error', message: msg }));
+    } finally {
+      setIsUploadingVoice(false);
     }
   }
 

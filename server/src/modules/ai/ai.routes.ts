@@ -8,6 +8,7 @@ import {
   aiChatController,
   aiInsightsController,
   aiTranscribeController,
+  aiTranscribeFileController,
   cancelDraftController,
   confirmDraftController,
 } from './ai.controller.js';
@@ -22,6 +23,12 @@ aiRouter.post(
   express.json({ limit: '7mb' }),
   validate({ body: aiTranscribeRequestSchema }),
   aiTranscribeController
+);
+aiRouter.post(
+  '/transcribe-file',
+  aiCoachLimiter,
+  express.raw({ type: '*/*', limit: '7mb' }),
+  aiTranscribeFileController
 );
 aiRouter.get('/insights', aiInsightsController);
 aiRouter.post('/drafts/:id/confirm', idempotencyGuard, confirmDraftController);

@@ -23,7 +23,7 @@ export function usePrefetchCoreData(): void {
 
     const opts = { ifOlderThan: 600 };
 
-    dispatch(phase3Api.util.prefetch('getDashboard', undefined, opts));
+    dispatch(ledgerApi.util.prefetch('getDashboard', undefined, opts));
     dispatch(ledgerApi.util.prefetch('getWallets', undefined, opts));
     dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, opts));
     dispatch(phase3Api.util.prefetch('getMonthCards', undefined, opts));
