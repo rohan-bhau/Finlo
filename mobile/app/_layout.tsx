@@ -1,6 +1,6 @@
 import '../global.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
@@ -39,6 +39,8 @@ function AuthBootstrapGate(): JSX.Element {
   const status = useSelector((state: RootState) => state.auth.status);
   const themeMode = useSelector((state: RootState) => state.ui.themeMode);
   const { setColorScheme } = useColorScheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideWeb = Platform.OS === 'web' && windowWidth >= 520;
   const [fetchSession] = useLazyGetSessionQuery();
   const [googleNativeLogin] = useGoogleNativeLoginMutation();
   const [isSplashDone, setIsSplashDone] = useState(false);
@@ -162,21 +164,36 @@ function AuthBootstrapGate(): JSX.Element {
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: 'fade',
-        }}
-      />
-      {status === 'authenticated' ? (
-        <>
-          <RightSidebarDrawer />
-          <NotificationsSheet />
-        </>
-      ) : null}
-      <ToastHost />
+    <View
+      className={
+        isWideWeb
+          ? 'flex-1 items-center bg-surface-muted dark:bg-slate-950'
+          : 'flex-1 bg-surface-muted dark:bg-slate-950'
+      }
+    >
+      <View
+        style={isWideWeb ? { width: '100%', maxWidth: 460, flex: 1 } : { flex: 1, width: '100%' }}
+        className={
+          isWideWeb
+            ? 'overflow-hidden border-x border-surface-border bg-surface-muted dark:border-slate-800 dark:bg-slate-950'
+            : 'flex-1'
+        }
+      >
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+          }}
+        />
+        {status === 'authenticated' ? (
+          <>
+            <RightSidebarDrawer />
+            <NotificationsSheet />
+          </>
+        ) : null}
+        <ToastHost />
+      </View>
     </View>
   );
 }
