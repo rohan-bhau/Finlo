@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useDispatch } from 'react-redux';
 import { registerSchema } from '@finlo/shared';
 import { FinloLogo } from '../../src/components/FinloLogo';
@@ -85,7 +85,7 @@ export default function RegisterScreen(): JSX.Element {
           keyboardShouldPersistTaps="handled"
           className="px-6 py-8"
         >
-          <Animated.View entering={FadeInDown.duration(360).springify().damping(18)}>
+          <Animated.View entering={FadeIn.duration(220)}>
             <View className="mb-6">
               <FinloLogo size={42} showWordmark={false} />
               <Text className="mt-4 text-2xl font-bold tracking-tight text-ink">
@@ -95,17 +95,13 @@ export default function RegisterScreen(): JSX.Element {
                 Start organizing your Cash, bKash, and Bank balances.
               </Text>
             </View>
-          </Animated.View>
 
-          {serverError ? (
-            <Animated.View entering={FadeInDown.duration(220)}>
+            {serverError ? (
               <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
                 <Text className="text-xs font-medium text-danger">{serverError}</Text>
               </View>
-            </Animated.View>
-          ) : null}
+            ) : null}
 
-          <Animated.View entering={FadeInDown.delay(80).duration(380).springify().damping(18)}>
             <View className="rounded-2xl border border-surface-border bg-surface p-5">
               <FormInput
                 label="Full name"
@@ -144,25 +140,19 @@ export default function RegisterScreen(): JSX.Element {
                 />
               </View>
             </View>
-          </Animated.View>
 
-          <Animated.View entering={FadeInUp.delay(160).duration(360)}>
             <View className="my-6 flex-row items-center">
               <View className="h-px flex-1 bg-surface-border" />
               <Text className="mx-3 text-xs font-medium text-ink-muted">or continue with</Text>
               <View className="h-px flex-1 bg-surface-border" />
             </View>
-          </Animated.View>
 
-          <Animated.View entering={FadeInUp.delay(210).duration(360)}>
             <GoogleAuthButton
               label="Continue with Google"
               isLoading={isGoogleLoading}
               onPress={() => void handleGoogleSignUp()}
             />
-          </Animated.View>
 
-          <Animated.View entering={FadeInUp.delay(260).duration(360)}>
             <View className="mt-7 flex-row items-center justify-center gap-1">
               <Text className="text-sm text-ink-secondary">Already have an account?</Text>
               <Link href="/(auth)/login" asChild>

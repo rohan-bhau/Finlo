@@ -5,7 +5,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -16,35 +15,27 @@ interface AnimatedFinloSplashProps {
 export function AnimatedFinloSplash({
   onAnimationComplete,
 }: AnimatedFinloSplashProps): JSX.Element {
-  const badgeScale = useSharedValue(0.7);
+  const badgeScale = useSharedValue(0.88);
   const badgeOpacity = useSharedValue(0);
   const stemScaleY = useSharedValue(0);
   const topBarScaleX = useSharedValue(0);
   const bottomBarScaleX = useSharedValue(0);
 
   useEffect(() => {
-    badgeOpacity.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
-    badgeScale.value = withSpring(1, { damping: 14, stiffness: 150 });
+    const ease = Easing.out(Easing.cubic);
+    badgeOpacity.value = withTiming(1, { duration: 240, easing: ease });
+    badgeScale.value = withTiming(1, { duration: 280, easing: ease });
 
-    stemScaleY.value = withDelay(
-      220,
-      withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) })
-    );
-    topBarScaleX.value = withDelay(
-      460,
-      withSpring(1, { damping: 15, stiffness: 170 })
-    );
-    bottomBarScaleX.value = withDelay(
-      620,
-      withSpring(1, { damping: 15, stiffness: 170 })
-    );
+    stemScaleY.value = withDelay(180, withTiming(1, { duration: 260, easing: ease }));
+    topBarScaleX.value = withDelay(380, withTiming(1, { duration: 220, easing: ease }));
+    bottomBarScaleX.value = withDelay(520, withTiming(1, { duration: 220, easing: ease }));
 
     if (!onAnimationComplete) {
       return;
     }
     const timer = setTimeout(() => {
       onAnimationComplete();
-    }, 1150);
+    }, 950);
     return () => clearTimeout(timer);
   }, [badgeOpacity, badgeScale, stemScaleY, topBarScaleX, bottomBarScaleX, onAnimationComplete]);
 
@@ -74,11 +65,11 @@ export function AnimatedFinloSplash({
         style={[
           badgeStyle,
           {
-            width: 96,
-            height: 96,
-            borderRadius: 24,
+            width: 88,
+            height: 88,
+            borderRadius: 22,
             backgroundColor: '#059669',
-            padding: 22,
+            padding: 20,
             flexDirection: 'row',
             alignItems: 'stretch',
             gap: 6,
@@ -90,26 +81,23 @@ export function AnimatedFinloSplash({
           style={[
             stemStyle,
             {
-              width: 14,
+              width: 13,
               height: '100%',
               backgroundColor: '#FFFFFF',
-              borderTopLeftRadius: 4,
-              borderBottomLeftRadius: 4,
-              borderBottomRightRadius: 4,
+              borderRadius: 3,
               transformOrigin: 'bottom',
             },
           ]}
         />
-        <View style={{ flex: 1, justifyContent: 'flex-start', gap: 10 }}>
+        <View style={{ flex: 1, justifyContent: 'flex-start', gap: 9 }}>
           <Animated.View
             style={[
               topBarStyle,
               {
-                height: 14,
+                height: 13,
                 width: '100%',
                 backgroundColor: '#FFFFFF',
-                borderTopRightRadius: 4,
-                borderBottomRightRadius: 4,
+                borderRadius: 3,
                 transformOrigin: 'left',
               },
             ]}
@@ -118,11 +106,10 @@ export function AnimatedFinloSplash({
             style={[
               bottomBarStyle,
               {
-                height: 14,
+                height: 13,
                 width: '78%',
                 backgroundColor: '#A7F3D0',
-                borderTopRightRadius: 4,
-                borderBottomRightRadius: 4,
+                borderRadius: 3,
                 transformOrigin: 'left',
               },
             ]}
