@@ -18,6 +18,10 @@ import {
 } from '@finlo/shared';
 import { baseApi } from './api';
 import { phase3Api } from './phase3Api';
+import {
+  saveTransactionsSnapshot,
+  saveWalletsSnapshot,
+} from '../lib/ledgerSnapshotCache';
 
 function buildIdempotencyKey(): string {
   return `finlo-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -27,6 +31,14 @@ export const ledgerApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getWallets: builder.query<ApiSuccessResponse<{ wallets: WalletDto[] }>, void>({
       query: () => '/wallets',
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          saveWalletsSnapshot(data);
+        } catch {
+          // Ignore snapshot write on failure
+        }
+      },
       providesTags: ['Wallets'],
     }),
     createWallet: builder.mutation<ApiSuccessResponse<{ wallet: WalletDto }>, CreateWalletInput>({
@@ -91,6 +103,16 @@ export const ledgerApi = baseApi.injectEndpoints({
         url: '/transactions',
         params,
       }),
+      async onQueryStarted(arg, { queryFulfilled }) {
+        if (arg.limit === 50 && !arg.type && !arg.walletId && !arg.search) {
+          try {
+            const { data } = await queryFulfilled;
+            saveTransactionsSnapshot(data);
+          } catch {
+            // Ignore snapshot write on failure
+          }
+        }
+      },
       providesTags: ['Transactions'],
     }),
     createIncome: builder.mutation<

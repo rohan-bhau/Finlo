@@ -23,11 +23,20 @@ import type {
 } from '@finlo/shared';
 import { baseApi } from './api';
 import { ledgerApi } from './ledgerApi';
+import { saveDashboardSnapshot } from '../lib/ledgerSnapshotCache';
 
 export const phase3Api = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getDashboard: builder.query<ApiSuccessResponse<DashboardSummaryDto>, void>({
       query: () => '/months/current/dashboard',
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          saveDashboardSnapshot(data);
+        } catch {
+          // Ignore snapshot write on failure
+        }
+      },
       providesTags: ['Months', 'Wallets', 'Transactions'],
     }),
     getMonthCards: builder.query<ApiSuccessResponse<{ months: MonthCardDto[] }>, void>({

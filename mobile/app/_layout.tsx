@@ -22,6 +22,7 @@ import {
   getStoredUser,
   saveStoredUser,
 } from '../src/lib/tokenStorage';
+import { loadLedgerSnapshots } from '../src/lib/ledgerSnapshotCache';
 import { useAuthGuard } from '../src/hooks/useAuthGuard';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { AnimatedFinloSplash } from '../src/components/AnimatedFinloSplash';
@@ -53,11 +54,12 @@ function AuthBootstrapGate(): JSX.Element {
     let active = true;
 
     async function bootstrap(): Promise<void> {
-      const [savedTheme, savedFontScale, token, cachedUser] = await Promise.all([
+      const [savedTheme, savedFontScale, token, cachedUser, snapshots] = await Promise.all([
         loadStoredTheme(),
         loadStoredFontScale(),
         getStoredToken(),
         getStoredUser(),
+        loadLedgerSnapshots(),
       ]);
 
       if (active) {
@@ -73,10 +75,23 @@ function AuthBootstrapGate(): JSX.Element {
         return;
       }
 
-      // Immediately warm core data while splash plays so Home renders with zero wait
-      dispatch(phase3Api.util.prefetch('getDashboard', undefined, { ifOlderThan: 600 }));
-      dispatch(ledgerApi.util.prefetch('getWallets', undefined, { ifOlderThan: 600 }));
-      dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { ifOlderThan: 600 }));
+      // Hydrate RTK Query cache from local disk snapshots for 0ms instant Home & Hisab render
+      if (snapshots.dashboard) {
+        void dispatch(phase3Api.util.upsertQueryData('getDashboard', undefined, snapshots.dashboard));
+      }
+      if (snapshots.wallets) {
+        void dispatch(ledgerApi.util.upsertQueryData('getWallets', undefined, snapshots.wallets));
+      }
+      if (snapshots.transactions) {
+        void dispatch(
+          ledgerApi.util.upsertQueryData('getTransactions', { limit: 50 }, snapshots.transactions)
+        );
+      }
+
+      // Silently revalidate fresh data from server in parallel while splash plays
+      dispatch(phase3Api.util.prefetch('getDashboard', undefined, { force: true }));
+      dispatch(ledgerApi.util.prefetch('getWallets', undefined, { force: true }));
+      dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { force: true }));
 
       if (cachedUser && active) {
         dispatch(setAuthenticated(cachedUser));

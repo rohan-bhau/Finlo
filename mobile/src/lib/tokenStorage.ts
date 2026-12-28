@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import type { AuthUserDto } from '@finlo/shared';
 
+import { clearLedgerSnapshots } from './ledgerSnapshotCache';
+
 const AUTH_TOKEN_KEY = 'finlo_session_token';
 const AUTH_USER_KEY = 'finlo_cached_user';
 
@@ -67,6 +69,7 @@ export async function saveStoredUser(user: AuthUserDto): Promise<void> {
 }
 
 export async function clearStoredToken(): Promise<void> {
+  void clearLedgerSnapshots();
   if (Platform.OS === 'web') {
     try {
       if (typeof window !== 'undefined') {
