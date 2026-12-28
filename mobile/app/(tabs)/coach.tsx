@@ -39,6 +39,26 @@ interface ChatBubble {
   drafts?: AiActionDraftDto[];
 }
 
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i]!;
+    const b = i + 1 < bytes.length ? bytes[i + 1]! : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2]! : 0;
+    const triple = (a << 16) | (b << 8) | c;
+    parts.push(
+      BASE64_CHARS[(triple >> 18) & 63]! +
+        BASE64_CHARS[(triple >> 12) & 63]! +
+        (i + 1 < bytes.length ? BASE64_CHARS[(triple >> 6) & 63]! : '=') +
+        (i + 2 < bytes.length ? BASE64_CHARS[triple & 63]! : '=')
+    );
+  }
+  return parts.join('');
+}
+
 const QUICK_PROMPTS = [
   'Ei masher summary dao',
   'Kivabe ei mashe 2000 taka save korbo?',
@@ -105,27 +125,33 @@ export default function AiCoachScreen(): JSX.Element {
       try {
         await audioRecorder.stop();
         const uri = audioRecorder.uri;
-        if (!uri) return;
+        if (!uri) {
+          dispatch(showToast({ variant: 'error', message: 'No audio was recorded.' }));
+          return;
+        }
 
         const fileResp = await fetch(uri);
-        const blob = await fileResp.blob();
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const raw = String(reader.result ?? '');
-            const commaIdx = raw.indexOf(',');
-            resolve(commaIdx >= 0 ? raw.slice(commaIdx + 1) : raw);
-          };
-          reader.onerror = () => reject(new Error('Failed to read recording'));
-          reader.readAsDataURL(blob);
-        });
+        const arrayBuf = await fileResp.arrayBuffer();
+        if (arrayBuf.byteLength === 0) {
+          dispatch(showToast({ variant: 'error', message: 'Recording was empty. Hold a bit longer.' }));
+          return;
+        }
 
+        const base64 = arrayBufferToBase64(arrayBuf);
         const res = await transcribe({ audioBase64: base64, mimeType: 'audio/m4a' }).unwrap();
         if (res.data.transcript) {
           setInputText((prev) => (prev ? `${prev} ${res.data.transcript}` : res.data.transcript));
+          dispatch(showToast({ variant: 'success', message: 'Voice transcribed' }));
+        } else {
+          dispatch(showToast({ variant: 'info', message: 'Could not hear speech clearly.' }));
         }
-      } catch {
-        setError('Could not transcribe voice clip. Ensure GROQ_API_KEY is configured.');
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(
+          err,
+          'Could not transcribe voice clip. Ensure GROQ_API_KEY is set in server/.env.'
+        );
+        setError(msg);
+        dispatch(showToast({ variant: 'error', message: msg }));
       }
       return;
     }

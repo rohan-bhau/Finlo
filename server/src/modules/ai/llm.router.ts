@@ -151,7 +151,7 @@ export async function transcribeAudioWithGroqWhisper(
     throw new AppError(
       503,
       ERROR_CODES.INTERNAL_ERROR,
-      'Voice transcription requires GROQ_API_KEY on the server.'
+      'Voice transcription requires a free GROQ_API_KEY in server/.env.'
     );
   }
 
@@ -178,7 +178,15 @@ export async function transcribeAudioWithGroqWhisper(
   });
 
   if (!response.ok) {
-    throw new AppError(502, ERROR_CODES.INTERNAL_ERROR, 'Voice transcription failed. Try again.');
+    const errText = await response.text().catch(() => '');
+    logger.warn({ status: response.status, errText: errText.slice(0, 300) }, 'Groq Whisper failed');
+    throw new AppError(
+      502,
+      ERROR_CODES.INTERNAL_ERROR,
+      response.status === 401
+        ? 'GROQ_API_KEY in server/.env is invalid.'
+        : 'Voice transcription failed. Try speaking clearly for 2-5 seconds.'
+    );
   }
 
   const data = (await response.json()) as { text?: string };

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -12,10 +12,16 @@ import type { RootState } from '../store';
 
 export function ThemeTransitionOverlay(): JSX.Element | null {
   const themeMode = useSelector((state: RootState) => state.ui.themeMode);
+  const themeOrigin = useSelector((state: RootState) => state.ui.themeOrigin);
   const prevModeRef = useRef(themeMode);
   const hasMountedRef = useRef(false);
-  const [overlayColor, setOverlayColor] = useState<string | null>(null);
+
+  const [ripple, setRipple] = useState<{ color: string; x: number; y: number } | null>(null);
+  const scale = useSharedValue(0);
   const opacity = useSharedValue(0);
+
+  const { width, height } = Dimensions.get('window');
+  const maxRadius = Math.ceil(Math.hypot(width, height));
 
   useEffect(() => {
     if (!hasMountedRef.current) {
@@ -28,35 +34,61 @@ export function ThemeTransitionOverlay(): JSX.Element | null {
       return;
     }
 
-    // Fade from the previous theme surface color so the switch feels smooth rather than abrupt
-    const fromColor = prevModeRef.current === 'dark' ? '#020617' : '#F8FAFC';
     prevModeRef.current = themeMode;
-    setOverlayColor(fromColor);
 
+    // Expand a soft radial wave of the new theme color outward from the tapped Sun/Moon icon
+    const waveColor = themeMode === 'dark' ? '#0F172A' : '#FFFFFF';
+    const originX = themeOrigin?.x ?? width - 110;
+    const originY = themeOrigin?.y ?? 64;
+
+    setRipple({ color: waveColor, x: originX, y: originY });
+
+    scale.value = 0.02;
     opacity.value = 0.72;
+
+    scale.value = withTiming(1, {
+      duration: 460,
+      easing: Easing.out(Easing.cubic),
+    });
     opacity.value = withTiming(
       0,
-      { duration: 300, easing: Easing.out(Easing.cubic) },
+      { duration: 480, easing: Easing.out(Easing.quad) },
       (finished) => {
         if (finished) {
-          runOnJS(setOverlayColor)(null);
+          runOnJS(setRipple)(null);
         }
       }
     );
-  }, [themeMode, opacity]);
+  }, [themeMode, themeOrigin, width, scale, opacity]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
+  const circleStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
+    transform: [{ scale: scale.value }],
   }));
 
-  if (!overlayColor) {
+  if (!ripple) {
     return null;
   }
 
   return (
-    <Animated.View
+    <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: overlayColor, zIndex: 9999 }, animatedStyle]}
-    />
+      style={[StyleSheet.absoluteFill, { overflow: 'hidden', zIndex: 9999 }]}
+    >
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            left: ripple.x - maxRadius,
+            top: ripple.y - maxRadius,
+            width: maxRadius * 2,
+            height: maxRadius * 2,
+            borderRadius: maxRadius,
+            backgroundColor: ripple.color,
+          },
+          circleStyle,
+        ]}
+      />
+    </View>
   );
 }

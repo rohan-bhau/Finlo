@@ -190,12 +190,12 @@ export default function HomeDashboardScreen(): JSX.Element {
                 accessibilityRole="button"
                 className="flex-1 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                <Text className="text-sm font-medium text-ink-muted dark:text-slate-400">
                   Received this month
                 </Text>
                 <Text
                   style={{ fontVariant: ['tabular-nums'] }}
-                  className="mt-1.5 text-lg font-bold text-brand"
+                  className="mt-1.5 text-xl font-bold text-brand"
                 >
                   +{formatBdtFromPaisa(summary.totalReceivedPaisa)}
                 </Text>
@@ -207,12 +207,12 @@ export default function HomeDashboardScreen(): JSX.Element {
                 accessibilityRole="button"
                 className="flex-1 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
               >
-                <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                <Text className="text-sm font-medium text-ink-muted dark:text-slate-400">
                   Spent this month
                 </Text>
                 <Text
                   style={{ fontVariant: ['tabular-nums'] }}
-                  className="mt-1.5 text-lg font-bold text-danger"
+                  className="mt-1.5 text-xl font-bold text-danger"
                 >
                   -{formatBdtFromPaisa(summary.totalSpentPaisa)}
                 </Text>
@@ -280,7 +280,7 @@ export default function HomeDashboardScreen(): JSX.Element {
               </Pressable>
             </View>
 
-            <Text className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+            <Text className="mt-6 text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
               My wallets
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2.5">
@@ -292,14 +292,14 @@ export default function HomeDashboardScreen(): JSX.Element {
                       router.push({ pathname: '/(tabs)/ledger', params: { walletId: w.id } })
                     }
                     accessibilityRole="button"
-                    className="w-40 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
+                    className="w-44 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
                   >
-                    <Text className="text-xs font-medium text-ink-muted dark:text-slate-400">
+                    <Text className="text-sm font-medium text-ink-muted dark:text-slate-400">
                       {w.name}
                     </Text>
                     <Text
                       style={{ fontVariant: ['tabular-nums'] }}
-                      className="mt-1 text-base font-bold text-ink dark:text-slate-50"
+                      className="mt-1 text-lg font-bold text-ink dark:text-slate-50"
                     >
                       {formatBdtFromPaisa(w.balancePaisa)}
                     </Text>
@@ -309,7 +309,7 @@ export default function HomeDashboardScreen(): JSX.Element {
             </ScrollView>
 
             <View className="mt-6 flex-row items-center justify-between">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+              <Text className="text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Recent activity
               </Text>
               <Pressable onPress={() => router.push('/(tabs)/ledger')} accessibilityRole="link">

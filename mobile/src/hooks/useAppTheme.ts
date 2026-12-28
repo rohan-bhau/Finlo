@@ -1,7 +1,13 @@
 import { useColorScheme } from 'nativewind';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../store';
-import { saveStoredTheme, setThemeMode, type ThemeMode } from '../store/uiSlice';
+import {
+  saveStoredTheme,
+  setThemeMode,
+  setThemeOrigin,
+  type ThemeMode,
+  type ThemeOrigin,
+} from '../store/uiSlice';
 
 export interface AppThemeColors {
   isDark: boolean;
@@ -20,14 +26,15 @@ export interface AppThemeColors {
 export function useAppTheme(): {
   mode: ThemeMode;
   colors: AppThemeColors;
-  switchTheme: (next: ThemeMode) => void;
+  switchTheme: (next: ThemeMode, origin?: ThemeOrigin) => void;
 } {
   const dispatch = useDispatch<AppDispatch>();
   const mode = useSelector((state: RootState) => state.ui.themeMode);
   const { setColorScheme } = useColorScheme();
   const isDark = mode === 'dark';
 
-  function switchTheme(next: ThemeMode): void {
+  function switchTheme(next: ThemeMode, origin?: ThemeOrigin): void {
+    dispatch(setThemeOrigin(origin ?? null));
     dispatch(setThemeMode(next));
     setColorScheme(next);
     void saveStoredTheme(next);

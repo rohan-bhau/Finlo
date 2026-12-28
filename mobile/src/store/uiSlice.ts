@@ -33,14 +33,21 @@ export async function saveStoredTheme(mode: ThemeMode): Promise<void> {
   }
 }
 
+export interface ThemeOrigin {
+  x: number;
+  y: number;
+}
+
 interface UiState {
   themeMode: ThemeMode;
+  themeOrigin: ThemeOrigin | null;
   isDrawerOpen: boolean;
   isNotificationsOpen: boolean;
 }
 
 const initialState: UiState = {
   themeMode: 'light',
+  themeOrigin: null,
   isDrawerOpen: false,
   isNotificationsOpen: false,
 };
@@ -51,6 +58,9 @@ const uiSlice = createSlice({
   reducers: {
     setThemeMode(state, action: PayloadAction<ThemeMode>) {
       state.themeMode = action.payload;
+    },
+    setThemeOrigin(state, action: PayloadAction<ThemeOrigin | null>) {
+      state.themeOrigin = action.payload;
     },
     toggleThemeMode(state) {
       state.themeMode = state.themeMode === 'dark' ? 'light' : 'dark';
@@ -72,6 +82,7 @@ const uiSlice = createSlice({
 
 export const {
   setThemeMode,
+  setThemeOrigin,
   toggleThemeMode,
   openDrawer,
   closeDrawer,

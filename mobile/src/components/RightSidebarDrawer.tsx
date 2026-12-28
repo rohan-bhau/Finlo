@@ -1,6 +1,13 @@
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Dimensions, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   BookOpen,
@@ -44,21 +51,57 @@ function DrawerRow({ label, subtitle, icon, onPress }: DrawerItemProps): JSX.Ele
         {icon}
         <View className="flex-1">
           <Text className="text-base font-semibold text-ink dark:text-slate-100">{label}</Text>
-          <Text className="mt-0.5 text-xs text-ink-muted dark:text-slate-400">{subtitle}</Text>
+          <Text className="mt-0.5 text-sm text-ink-muted dark:text-slate-400">{subtitle}</Text>
         </View>
       </View>
-      <ChevronRight size={18} color="#94A3B8" />
+      <ChevronRight size={19} color="#94A3B8" />
     </Pressable>
   );
 }
 
-export function RightSidebarDrawer(): JSX.Element {
+const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.85, 350);
+
+export function RightSidebarDrawer(): JSX.Element | null {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const isOpen = useSelector((state: RootState) => state.ui.isDrawerOpen);
   const user = useSelector((state: RootState) => state.auth.user);
   const { mode, colors, switchTheme } = useAppTheme();
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
+
+  const [isVisible, setIsVisible] = useState(isOpen);
+  const translateX = useSharedValue(DRAWER_WIDTH);
+  const backdropOpacity = useSharedValue(0);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsVisible(true);
+      translateX.value = withTiming(0, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      });
+      backdropOpacity.value = withTiming(1, { duration: 240 });
+    } else if (isVisible) {
+      translateX.value = withTiming(
+        DRAWER_WIDTH,
+        { duration: 220, easing: Easing.in(Easing.cubic) },
+        (finished) => {
+          if (finished) {
+            runOnJS(setIsVisible)(false);
+          }
+        }
+      );
+      backdropOpacity.value = withTiming(0, { duration: 200 });
+    }
+  }, [isOpen, isVisible, translateX, backdropOpacity]);
+
+  const panelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
 
   function navigateTo(path: string): void {
     dispatch(closeDrawer());
@@ -79,9 +122,13 @@ export function RightSidebarDrawer(): JSX.Element {
     }
   }
 
+  if (!isVisible) {
+    return null;
+  }
+
   return (
     <Modal
-      visible={isOpen}
+      visible={isVisible}
       transparent
       animationType="none"
       onRequestClose={() => {
@@ -89,19 +136,16 @@ export function RightSidebarDrawer(): JSX.Element {
       }}
     >
       <View className="flex-1 flex-row">
-        <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1 }}>
+        <Animated.View style={[{ flex: 1 }, backdropStyle]}>
           <Pressable
             onPress={() => dispatch(closeDrawer())}
             accessibilityRole="button"
             accessibilityLabel="Close menu"
-            className="flex-1 bg-black/45"
+            className="flex-1 bg-black/50"
           />
         </Animated.View>
 
-        <Animated.View
-          entering={SlideInRight.duration(240)}
-          style={{ width: '84%', maxWidth: 340, height: '100%' }}
-        >
+        <Animated.View style={[{ width: DRAWER_WIDTH, height: '100%' }, panelStyle]}>
           <View className="flex-1 border-l border-surface-border bg-surface-muted dark:border-slate-800 dark:bg-slate-950">
             <View className="flex-row items-center justify-between border-b border-surface-border bg-surface px-4 pb-4 pt-12 dark:border-slate-800 dark:bg-slate-900">
               <View className="flex-1 flex-row items-center gap-3 pr-2">
@@ -119,7 +163,7 @@ export function RightSidebarDrawer(): JSX.Element {
                   </Text>
                   <Text
                     numberOfLines={1}
-                    className="text-xs text-ink-secondary dark:text-slate-400"
+                    className="text-sm text-ink-secondary dark:text-slate-400"
                   >
                     {user?.email ?? ''}
                   </Text>
@@ -127,9 +171,16 @@ export function RightSidebarDrawer(): JSX.Element {
               </View>
               <View className="flex-row items-center gap-1">
                 <Pressable
-                  onPress={() => switchTheme(mode === 'dark' ? 'light' : 'dark')}
+                  onPress={(e) =>
+                    switchTheme(mode === 'dark' ? 'light' : 'dark', {
+                      x: e.nativeEvent.pageX,
+                      y: e.nativeEvent.pageY,
+                    })
+                  }
                   accessibilityRole="button"
-                  accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  accessibilityLabel={
+                    mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+                  }
                   className="h-9 w-9 items-center justify-center rounded-full border border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800"
                 >
                   {mode === 'dark' ? (
@@ -190,7 +241,7 @@ export function RightSidebarDrawer(): JSX.Element {
               </View>
 
               <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
-                Account & guide
+                Account & data
               </Text>
               <View className="mb-6 overflow-hidden rounded-xl border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900">
                 <DrawerRow

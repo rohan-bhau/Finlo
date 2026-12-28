@@ -93,7 +93,12 @@ export default function RegisterScreen(): JSX.Element {
     <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
       <View className="flex-row justify-end px-5 pt-2">
         <Pressable
-          onPress={() => switchTheme(mode === 'dark' ? 'light' : 'dark')}
+          onPress={(e) =>
+            switchTheme(mode === 'dark' ? 'light' : 'dark', {
+              x: e.nativeEvent.pageX,
+              y: e.nativeEvent.pageY,
+            })
+          }
           accessibilityRole="button"
           accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           className="h-10 w-10 items-center justify-center rounded-full border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900"
