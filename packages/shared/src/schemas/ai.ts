@@ -73,7 +73,7 @@ export const aiProposedActionSchema = z.discriminatedUnion('actionType', [
 export const aiStructuredModelOutputSchema = z
   .object({
     reply: z.string().trim().min(1).max(2000),
-    proposedActions: z.array(aiProposedActionSchema).max(3).default([]),
+    proposedActions: z.array(aiProposedActionSchema).max(8).default([]),
   })
   .strict();
 

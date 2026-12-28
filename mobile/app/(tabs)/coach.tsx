@@ -247,7 +247,7 @@ export default function AiCoachScreen(): JSX.Element {
   const [sendChat, { isLoading: isThinking }] = useAiChatMutation();
   const [transcribe, { isLoading: isTranscribingApi }] = useAiTranscribeMutation();
   const [isUploadingVoice, setIsUploadingVoice] = useState(false);
-  const [confirmDraft, { isLoading: isConfirming }] = useConfirmAiDraftMutation();
+  const [confirmDraft] = useConfirmAiDraftMutation();
   const [cancelDraft] = useCancelAiDraftMutation();
   const isTranscribing = isTranscribingApi || isUploadingVoice;
 
@@ -258,6 +258,7 @@ export default function AiCoachScreen(): JSX.Element {
   const [waveTick, setWaveTick] = useState(0);
   const [showInsights, setShowInsights] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingIds, setConfirmingIds] = useState<Record<string, boolean>>({});
   const [draftStates, setDraftStates] = useState<Record<string, 'CONFIRMED' | 'CANCELLED'>>({});
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
@@ -408,7 +409,12 @@ export default function AiCoachScreen(): JSX.Element {
   }
 
   async function handleConfirmDraft(draftId: string): Promise<void> {
+    if (confirmingIds[draftId] || draftStates[draftId]) {
+      return;
+    }
+    Keyboard.dismiss();
     setError(null);
+    setConfirmingIds((prev) => ({ ...prev, [draftId]: true }));
     try {
       await confirmDraft(draftId).unwrap();
       setDraftStates((prev) => ({ ...prev, [draftId]: 'CONFIRMED' }));
@@ -420,6 +426,48 @@ export default function AiCoachScreen(): JSX.Element {
       );
       setError(msg);
       dispatch(showToast({ variant: 'error', message: msg }));
+    } finally {
+      setConfirmingIds((prev) => {
+        const next = { ...prev };
+        delete next[draftId];
+        return next;
+      });
+    }
+  }
+
+  async function handleConfirmAllDrafts(drafts: AiActionDraftDto[]): Promise<void> {
+    Keyboard.dismiss();
+    const pending = drafts.filter((d) => !draftStates[d.id] && !confirmingIds[d.id]);
+    if (pending.length === 0) return;
+
+    let savedCount = 0;
+    for (const draft of pending) {
+      setConfirmingIds((prev) => ({ ...prev, [draft.id]: true }));
+      try {
+        await confirmDraft(draft.id).unwrap();
+        setDraftStates((prev) => ({ ...prev, [draft.id]: 'CONFIRMED' }));
+        savedCount += 1;
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(err, `Failed on "${draft.title}".`);
+        setError(msg);
+        dispatch(showToast({ variant: 'error', message: msg }));
+        break;
+      } finally {
+        setConfirmingIds((prev) => {
+          const next = { ...prev };
+          delete next[draft.id];
+          return next;
+        });
+      }
+    }
+
+    if (savedCount > 0) {
+      dispatch(
+        showToast({
+          variant: 'success',
+          message: `Saved ${savedCount} ${savedCount === 1 ? 'entry' : 'entries'} to your ledger`,
+        })
+      );
     }
   }
 
@@ -565,8 +613,33 @@ export default function AiCoachScreen(): JSX.Element {
 
                 {msg.drafts && msg.drafts.length > 0 ? (
                   <View className="mt-2 w-full gap-2">
+                    {msg.drafts.length > 1 &&
+                    msg.drafts.some((d) => !draftStates[d.id]) ? (
+                      <Pressable
+                        onPress={() => void handleConfirmAllDrafts(msg.drafts!)}
+                        disabled={Object.keys(confirmingIds).length > 0}
+                        accessibilityRole="button"
+                        className="flex-row items-center justify-center gap-2 rounded-xl bg-brand py-3 active:opacity-85"
+                      >
+                        {Object.keys(confirmingIds).length > 0 ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Check size={16} color="#FFFFFF" />
+                        )}
+                        <Text
+                          style={{ fontSize: fs(14) }}
+                          className="font-bold text-white"
+                        >
+                          {Object.keys(confirmingIds).length > 0
+                            ? 'Saving all...'
+                            : `Confirm all (${msg.drafts.filter((d) => !draftStates[d.id]).length})`}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+
                     {msg.drafts.map((draft) => {
                       const localState = draftStates[draft.id];
+                      const isThisConfirming = Boolean(confirmingIds[draft.id]);
                       return (
                         <View
                           key={draft.id}
@@ -634,22 +707,27 @@ export default function AiCoachScreen(): JSX.Element {
                             <View className="mt-3 flex-row gap-2">
                               <Pressable
                                 onPress={() => void handleConfirmDraft(draft.id)}
-                                disabled={isConfirming}
+                                disabled={isThisConfirming}
                                 accessibilityRole="button"
-                                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5"
+                                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-brand py-3 active:opacity-85"
                               >
-                                <Check size={16} color="#FFFFFF" />
+                                {isThisConfirming ? (
+                                  <ActivityIndicator size="small" color="#FFFFFF" />
+                                ) : (
+                                  <Check size={16} color="#FFFFFF" />
+                                )}
                                 <Text
                                   style={{ fontSize: fs(14) }}
                                   className="font-semibold text-white"
                                 >
-                                  Confirm & save
+                                  {isThisConfirming ? 'Saving...' : 'Confirm & save'}
                                 </Text>
                               </Pressable>
                               <Pressable
                                 onPress={() => void handleCancelDraft(draft.id)}
+                                disabled={isThisConfirming}
                                 accessibilityRole="button"
-                                className="flex-row items-center justify-center gap-1 rounded-xl border border-surface-border px-3.5 py-2.5 dark:border-slate-700"
+                                className="flex-row items-center justify-center gap-1 rounded-xl border border-surface-border px-3.5 py-3 dark:border-slate-700"
                               >
                                 <X size={16} color={colors.inkSecondary} />
                                 <Text

@@ -45,6 +45,7 @@ function buildSystemPrompt(contextJson: string): string {
     '- Reply naturally like a thoughtful human friend in the EXACT language the user uses (if they write Banglish, reply in natural Banglish; if English, reply in English).',
     '- Answer the user’s specific question directly. NEVER repeat a canned monthly summary unless they actually asked for a summary.',
     '- Format replies cleanly so they are easy to scan: use short paragraphs, **bold** for key BDT amounts or highlights, and concise "- " bullet points when listing multiple items.',
+    '- For complex multi-step requests involving multiple wallets (Bank, bKash, Nagad, Rocket, Cash) and transfers/cash-outs, you may return up to 8 ordered items in "proposedActions" (put income and transfers before expenses).',
     '- When proposing an action in "proposedActions", tell the user to tap "Confirm & save" below (do not say it is already saved).',
     '- If ADDITIONAL_CONTEXT has creator info and the user asks who made/built Finlo, follow this natural style: "Finlo was created by <name>, who is a <role and location from ADDITIONAL_CONTEXT>. If you are interested, you can check out his [GitHub](url) and [Portfolio](url)..." (include LinkedIn if present; share phone ONLY if explicitly asked).',
     '- Vary your phrasing naturally based on the conversation history; keep replies concise, warm, and genuinely helpful.',
@@ -533,7 +534,7 @@ export async function processAiChat(
         : content.slice(0, 1800);
 
     if (Array.isArray(rawObj.proposedActions)) {
-      for (const item of rawObj.proposedActions.slice(0, 3)) {
+      for (const item of rawObj.proposedActions.slice(0, 8)) {
         const parsedAction = aiProposedActionSchema.safeParse(item);
         if (parsedAction.success) {
           validActions.push(parsedAction.data);
