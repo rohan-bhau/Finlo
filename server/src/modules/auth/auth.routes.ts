@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   forgotPasswordSchema,
+  googleNativeLoginSchema,
   loginInitSchema,
   loginVerifyOtpSchema,
   registerSchema,
@@ -16,6 +17,7 @@ import {
 import { validate } from '../../middleware/validate.js';
 import {
   forgotPasswordController,
+  googleNativeLoginController,
   loginInitController,
   loginVerifyOtpController,
   logoutController,
@@ -47,6 +49,13 @@ authRouter.post(
   authPasswordResetLimiter,
   validate({ body: resetPasswordSchema }),
   resetPasswordController
+);
+
+authRouter.post(
+  '/google-native',
+  authLoginLimiter,
+  validate({ body: googleNativeLoginSchema }),
+  googleNativeLoginController
 );
 
 authRouter.get('/session', requireAuth, sessionController);

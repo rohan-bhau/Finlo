@@ -1,26 +1,118 @@
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 import { mobileEnv } from '../config/env';
 
-WebBrowser.maybeCompleteAuthSession();
-
-export interface GoogleSignInResult {
-  token: string | null;
+export interface NativeGoogleSignInResult {
+  idToken: string | null;
   cancelled: boolean;
+  error?: string;
 }
 
-export async function signInWithGoogleOAuth(): Promise<GoogleSignInResult> {
-  const callbackURL = Linking.createURL('auth-callback');
-  const authUrl = `${mobileEnv.EXPO_PUBLIC_API_URL}/api/better-auth/sign-in/social?provider=google&callbackURL=${encodeURIComponent(callbackURL)}`;
+interface GoogleSigninModuleShape {
+  GoogleSignin: {
+    configure: (options: { webClientId: string; offlineAccess?: boolean }) => void;
+    hasPlayServices: (options?: { showPlayServicesUpdateDialog?: boolean }) => Promise<boolean>;
+    signIn: () => Promise<{
+      type?: string;
+      data?: { idToken?: string | null } | null;
+      idToken?: string | null;
+    }>;
+  };
+  statusCodes?: {
+    SIGN_IN_CANCELLED?: string;
+    IN_PROGRESS?: string;
+    PLAY_SERVICES_NOT_AVAILABLE?: string;
+  };
+}
 
-  const result = await WebBrowser.openAuthSessionAsync(authUrl, callbackURL);
-  if (result.type !== 'success' || !result.url) {
-    return { token: null, cancelled: true };
+let configured = false;
+
+function loadNativeGoogleModule(): GoogleSigninModuleShape | null {
+  if (Platform.OS === 'web') {
+    return null;
+  }
+  try {
+    // Dynamic require prevents Expo Go from crashing when native module is not bundled
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('@react-native-google-signin/google-signin') as GoogleSigninModuleShape;
+    if (!mod?.GoogleSignin?.signIn) {
+      return null;
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
+
+export async function signInWithNativeGoogle(): Promise<NativeGoogleSignInResult> {
+  const mod = loadNativeGoogleModule();
+  if (!mod) {
+    return {
+      idToken: null,
+      cancelled: false,
+      error:
+        'In-app Google account picker requires a Development Build / APK. In Expo Go, sign in with Email + OTP.',
+    };
   }
 
-  const parsed = Linking.parse(result.url);
-  const rawToken = parsed.queryParams?.token;
-  const token = typeof rawToken === 'string' && rawToken.length > 0 ? rawToken : null;
+  const webClientId = mobileEnv.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  if (!webClientId) {
+    return {
+      idToken: null,
+      cancelled: false,
+      error: 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is not configured in mobile/.env.',
+    };
+  }
 
-  return { token, cancelled: false };
+  try {
+    if (!configured) {
+      mod.GoogleSignin.configure({
+        webClientId,
+        offlineAccess: false,
+      });
+      configured = true;
+    }
+
+    if (Platform.OS === 'android') {
+      await mod.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    }
+
+    const response = await mod.GoogleSignin.signIn();
+    if (response?.type === 'cancelled') {
+      return { idToken: null, cancelled: true };
+    }
+
+    const idToken = response?.data?.idToken ?? response?.idToken ?? null;
+    if (!idToken) {
+      return {
+        idToken: null,
+        cancelled: false,
+        error: 'Google did not return an ID token. Check your Web Client ID and SHA-1 fingerprint.',
+      };
+    }
+
+    return { idToken, cancelled: false };
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+
+    if (code && code === mod.statusCodes?.SIGN_IN_CANCELLED) {
+      return { idToken: null, cancelled: true };
+    }
+
+    if (code && code === mod.statusCodes?.PLAY_SERVICES_NOT_AVAILABLE) {
+      return {
+        idToken: null,
+        cancelled: false,
+        error: 'Google Play Services is not available on this device.',
+      };
+    }
+
+    return {
+      idToken: null,
+      cancelled: false,
+      error: 'Google sign-in failed. Try again.',
+    };
+  }
 }

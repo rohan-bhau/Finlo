@@ -62,12 +62,19 @@ export const resetPasswordSchema = z
   })
   .strict();
 
+export const googleNativeLoginSchema = z
+  .object({
+    idToken: z.string().min(20, 'Invalid Google token').max(4096),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInitInput = z.infer<typeof loginInitSchema>;
 export type LoginVerifyOtpInput = z.infer<typeof loginVerifyOtpSchema>;
 export type ResendOtpInput = z.infer<typeof resendOtpSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type GoogleNativeLoginInput = z.infer<typeof googleNativeLoginSchema>;
 
 export interface AuthUserDto {
   id: string;

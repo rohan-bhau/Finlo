@@ -3,6 +3,7 @@ import type {
   AuthSessionResponse,
   AuthUserDto,
   ForgotPasswordInput,
+  GoogleNativeLoginInput,
   LoginInitInput,
   LoginVerifyOtpInput,
   OtpChallengeResponse,
@@ -67,6 +68,17 @@ export const authApi = baseApi.injectEndpoints({
         method: 'POST',
       }),
     }),
+    googleNativeLogin: builder.mutation<
+      ApiSuccessResponse<AuthSessionResponse>,
+      GoogleNativeLoginInput
+    >({
+      query: (body) => ({
+        url: '/auth/google-native',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Session'],
+    }),
   }),
 });
 
@@ -79,4 +91,5 @@ export const {
   useResetPasswordMutation,
   useLazyGetSessionQuery,
   useLogoutMutation,
+  useGoogleNativeLoginMutation,
 } = authApi;

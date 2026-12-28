@@ -12,10 +12,10 @@ import { GoogleAuthButton } from '../../src/components/GoogleAuthButton';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
-import { signInWithGoogleOAuth } from '../../src/lib/googleAuth';
+import { signInWithNativeGoogle } from '../../src/lib/googleAuth';
 import { saveStoredToken, saveStoredUser } from '../../src/lib/tokenStorage';
 import type { AppDispatch } from '../../src/store';
-import { useLazyGetSessionQuery, useLoginInitMutation } from '../../src/store/authApi';
+import { useGoogleNativeLoginMutation, useLoginInitMutation } from '../../src/store/authApi';
 import { setAuthenticated, setPendingOtp } from '../../src/store/authSlice';
 
 export default function LoginScreen(): JSX.Element {
@@ -23,7 +23,7 @@ export default function LoginScreen(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const { mode, colors, switchTheme } = useAppTheme();
   const [loginInit, { isLoading }] = useLoginInitMutation();
-  const [fetchSession] = useLazyGetSessionQuery();
+  const [googleNativeLogin] = useGoogleNativeLoginMutation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -60,20 +60,22 @@ export default function LoginScreen(): JSX.Element {
     setServerError(null);
     setIsGoogleLoading(true);
     try {
-      const result = await signInWithGoogleOAuth();
+      const result = await signInWithNativeGoogle();
       if (result.cancelled) {
         return;
       }
-      if (!result.token) {
-        setServerError('Google sign-in did not return a session token.');
+      if (!result.idToken) {
+        setServerError(result.error ?? 'Google sign-in failed.');
         return;
       }
-      await saveStoredToken(result.token);
-      const session = await fetchSession().unwrap();
-      await saveStoredUser(session.data.user);
-      dispatch(setAuthenticated(session.data.user));
-    } catch {
-      setServerError('Google sign-in failed. Try again.');
+      const response = await googleNativeLogin({ idToken: result.idToken }).unwrap();
+      await Promise.all([
+        saveStoredToken(response.data.token),
+        saveStoredUser(response.data.user),
+      ]);
+      dispatch(setAuthenticated(response.data.user));
+    } catch (err: unknown) {
+      setServerError(extractApiErrorMessage(err, 'Google sign-in failed. Try again.'));
     } finally {
       setIsGoogleLoading(false);
     }

@@ -4,10 +4,12 @@ import { z } from 'zod';
 
 const mobileEnvSchema = z.object({
   EXPO_PUBLIC_API_URL: z.string().url('EXPO_PUBLIC_API_URL must be a valid URL'),
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: z.string().min(1).optional(),
 });
 
 const parsed = mobileEnvSchema.safeParse({
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || undefined,
 });
 
 if (!parsed.success) {
@@ -50,4 +52,5 @@ function resolveApiUrl(rawUrl: string): string {
 
 export const mobileEnv = Object.freeze({
   EXPO_PUBLIC_API_URL: resolveApiUrl(parsed.data.EXPO_PUBLIC_API_URL),
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: parsed.data.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
 });

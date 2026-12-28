@@ -22,6 +22,7 @@ import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { AnimatedFinloSplash } from '../src/components/AnimatedFinloSplash';
 import { RightSidebarDrawer } from '../src/components/RightSidebarDrawer';
 import { NotificationsSheet } from '../src/components/NotificationsSheet';
+import { ThemeTransitionOverlay } from '../src/components/ThemeTransitionOverlay';
 
 function AuthBootstrapGate(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
@@ -116,6 +117,7 @@ function AuthBootstrapGate(): JSX.Element {
           <NotificationsSheet />
         </>
       ) : null}
+      <ThemeTransitionOverlay />
     </>
   );
 }

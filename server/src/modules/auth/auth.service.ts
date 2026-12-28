@@ -6,6 +6,7 @@ import {
   type AuthSessionResponse,
   type AuthUserDto,
   type ForgotPasswordInput,
+  type GoogleNativeLoginInput,
   type LoginInitInput,
   type LoginVerifyOtpInput,
   type OtpChallengeResponse,
@@ -13,6 +14,7 @@ import {
   type ResendOtpInput,
   type ResetPasswordInput,
 } from '@finlo/shared';
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { sendOtpEmail } from '../../lib/mailer.js';
@@ -354,4 +356,109 @@ export async function revokeCurrentSession(sessionId: string): Promise<{ loggedO
   await prisma.session.deleteMany({ where: { id: sessionId } });
   invalidateSessionCacheById(sessionId);
   return { loggedOut: true };
+}
+
+interface GoogleTokenInfoPayload {
+  aud?: string;
+  iss?: string;
+  sub?: string;
+  email?: string;
+  email_verified?: string | boolean;
+  name?: string;
+  picture?: string;
+  exp?: string;
+}
+
+export async function signInWithGoogleIdToken(
+  input: GoogleNativeLoginInput,
+  meta: { ipAddress?: string; userAgent?: string }
+): Promise<AuthSessionResponse> {
+  const verifyResp = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(input.idToken)}`
+  );
+
+  if (!verifyResp.ok) {
+    throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Invalid Google ID token');
+  }
+
+  const payload = (await verifyResp.json()) as GoogleTokenInfoPayload;
+
+  const isIssuerValid =
+    payload.iss === 'https://accounts.google.com' || payload.iss === 'accounts.google.com';
+  const isEmailVerified = payload.email_verified === 'true' || payload.email_verified === true;
+  const expMs = Number(payload.exp ?? 0) * 1000;
+
+  if (
+    !payload.sub ||
+    !payload.email ||
+    payload.aud !== env.GOOGLE_CLIENT_ID ||
+    !isIssuerValid ||
+    !isEmailVerified ||
+    expMs <= Date.now()
+  ) {
+    throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Google token verification failed');
+  }
+
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const displayName = (payload.name?.trim() || normalizedEmail.split('@')[0] || 'Finlo User').slice(
+    0,
+    80
+  );
+  const token = crypto.randomBytes(32).toString('base64url');
+  const sessionExpiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+  const user = await prisma.$transaction(async (tx) => {
+    let existing = await tx.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (!existing) {
+      existing = await tx.user.create({
+        data: {
+          name: displayName,
+          email: normalizedEmail,
+          emailVerified: true,
+          image: payload.picture ?? null,
+        },
+      });
+      await seedUserDefaults(tx, existing.id);
+    } else if (!existing.emailVerified || (!existing.image && payload.picture)) {
+      existing = await tx.user.update({
+        where: { id: existing.id },
+        data: {
+          emailVerified: true,
+          ...(payload.picture && !existing.image ? { image: payload.picture } : {}),
+        },
+      });
+    }
+
+    const existingGoogleAccount = await tx.account.findFirst({
+      where: { userId: existing.id, providerId: 'google' },
+    });
+
+    if (!existingGoogleAccount) {
+      await tx.account.create({
+        data: {
+          userId: existing.id,
+          accountId: payload.sub!,
+          providerId: 'google',
+        },
+      });
+    }
+
+    await tx.session.create({
+      data: {
+        userId: existing.id,
+        token,
+        expiresAt: sessionExpiresAt,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      },
+    });
+
+    return existing;
+  });
+
+  return {
+    token,
+    user: toAuthUserDto(user),
+  };
 }

@@ -7,6 +7,7 @@ import {
   requestPasswordReset,
   resendLoginOtp,
   revokeCurrentSession,
+  signInWithGoogleIdToken,
   verifyLoginOtp,
 } from './auth.service.js';
 
@@ -111,6 +112,22 @@ export async function logoutController(
 ): Promise<void> {
   try {
     const data = await revokeCurrentSession(req.auth!.sessionId);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function googleNativeLoginController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const data = await signInWithGoogleIdToken(req.body, {
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    });
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
