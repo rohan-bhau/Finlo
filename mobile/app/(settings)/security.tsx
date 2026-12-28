@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { ShieldCheck } from 'lucide-react-native';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { confirmAction } from '../../src/lib/confirm';
 import { clearStoredToken } from '../../src/lib/tokenStorage';
 import type { AppDispatch } from '../../src/store';
 import { baseApi } from '../../src/store/api';
@@ -48,29 +49,23 @@ export default function SecuritySettingsScreen(): JSX.Element {
   }
 
   function confirmDeleteAccount(): void {
-    Alert.alert(
+    confirmAction(
       'Delete account permanently',
       'All wallets, transactions, and monthly archives will be permanently erased.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete forever',
-          style: 'destructive',
-          onPress: () => {
-            void deleteAccount({
-              confirmationText: 'DELETE',
-              ...(deletePassword ? { password: deletePassword } : {}),
-            })
-              .unwrap()
-              .then(async () => {
-                await clearStoredToken();
-                dispatch(setUnauthenticated());
-                dispatch(baseApi.util.resetApiState());
-              })
-              .catch(() => setError('Account deletion failed. Verify your password.'));
-          },
-        },
-      ]
+      'Delete forever',
+      () => {
+        void deleteAccount({
+          confirmationText: 'DELETE',
+          ...(deletePassword ? { password: deletePassword } : {}),
+        })
+          .unwrap()
+          .then(async () => {
+            await clearStoredToken();
+            dispatch(setUnauthenticated());
+            dispatch(baseApi.util.resetApiState());
+          })
+          .catch(() => setError('Account deletion failed. Verify your password.'));
+      }
     );
   }
 

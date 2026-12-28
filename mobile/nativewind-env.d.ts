@@ -1,4 +1,11 @@
+import type * as React from 'react';
 import 'react-native';
+
+declare global {
+  namespace JSX {
+    type Element = React.JSX.Element;
+  }
+}
 
 declare module 'react-native' {
   interface ViewProps {

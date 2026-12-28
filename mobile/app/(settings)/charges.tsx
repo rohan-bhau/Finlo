@@ -1,6 +1,7 @@
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { formatBdtFromPaisa } from '@finlo/shared';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { confirmAction } from '../../src/lib/confirm';
 import {
   useGetChargeRulesQuery,
   useGetMonthlyChargeUsageQuery,
@@ -16,10 +17,12 @@ export default function ChargeRulesSettingsScreen(): JSX.Element {
   const usage = usageRes?.data;
 
   function confirmReset(): void {
-    Alert.alert('Reset tariff rules', 'Restore all Bangladesh MFS and NPSB ATM rates to defaults?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', onPress: () => void resetRules() },
-    ]);
+    confirmAction(
+      'Reset tariff rules',
+      'Restore all Bangladesh MFS and NPSB ATM rates to defaults?',
+      'Reset',
+      () => void resetRules()
+    );
   }
 
   return (

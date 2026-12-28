@@ -1,7 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { bearer } from 'better-auth/plugins';
-import { expo } from '@better-auth/expo';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 
@@ -37,5 +36,5 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: [...env.CORS_ORIGINS, 'finlo://'],
-  plugins: [bearer(), expo()],
+  plugins: [bearer()],
 });

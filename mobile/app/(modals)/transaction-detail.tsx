@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lock, Trash2, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, parseBdtToPaisa, type TransactionDto } from '@finlo/shared';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { confirmAction } from '../../src/lib/confirm';
 import {
   useDeleteTransactionMutation,
   useUpdateTransactionMutation,
@@ -60,24 +61,18 @@ export default function TransactionDetailModal(): JSX.Element {
   }
 
   function confirmDelete(): void {
-    Alert.alert(
+    confirmAction(
       'Delete transaction',
       currentTx.type === 'TRANSFER'
         ? 'Deleting this transfer will also remove any linked auto-charge expense and restore wallet balances.'
         : 'This will remove the entry and restore your wallet balance.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            void deleteTx(currentTx.id)
-              .unwrap()
-              .then(() => router.back())
-              .catch(() => setError('Unable to delete transaction.'));
-          },
-        },
-      ]
+      'Delete',
+      () => {
+        void deleteTx(currentTx.id)
+          .unwrap()
+          .then(() => router.back())
+          .catch(() => setError('Unable to delete transaction.'));
+      }
     );
   }
 

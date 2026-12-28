@@ -7,21 +7,14 @@
     "server",
     "mobile"
   ],
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
   "scripts": {
     "build": "npm run build -w @finlo/shared && npm run build -w @finlo/server",
     "typecheck": "npm run typecheck -w @finlo/shared && npm run typecheck -w @finlo/server && npm run typecheck -w @finlo/mobile",
     "test": "npm run test -w @finlo/shared && npm run test -w @finlo/server",
     "dev:server": "npm run dev -w @finlo/server",
     "dev:mobile": "npm run start -w @finlo/mobile"
-  },
-  "overrides": {
-    "metro": "0.81.5",
-    "metro-config": "0.81.5",
-    "metro-core": "0.81.5",
-    "metro-resolver": "0.81.5",
-    "metro-runtime": "0.81.5",
-    "metro-transform-plugins": "0.81.5",
-    "metro-transform-worker": "0.81.5",
-    "metro-cache": "0.81.5"
   }
 }
