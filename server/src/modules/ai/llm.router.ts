@@ -92,7 +92,7 @@ export async function callFreeLlmRouter(
         body: JSON.stringify({
           model: provider.model,
           messages,
-          temperature: 0.2,
+          temperature: 0.65,
           response_format: { type: 'json_object' },
         }),
       });

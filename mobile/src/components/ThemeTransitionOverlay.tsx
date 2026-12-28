@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
+import { useColorScheme } from 'nativewind';
 import Animated, {
   Easing,
   runOnJS,
@@ -7,68 +8,78 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from '../store';
+import {
+  finishThemeTransition,
+  saveStoredTheme,
+  setThemeMode,
+} from '../store/uiSlice';
 
 export function ThemeTransitionOverlay(): JSX.Element | null {
-  const themeMode = useSelector((state: RootState) => state.ui.themeMode);
-  const themeOrigin = useSelector((state: RootState) => state.ui.themeOrigin);
-  const prevModeRef = useRef(themeMode);
-  const hasMountedRef = useRef(false);
+  const dispatch = useDispatch<AppDispatch>();
+  const { setColorScheme } = useColorScheme();
+  const transition = useSelector((state: RootState) => state.ui.pendingThemeTransition);
 
-  const [ripple, setRipple] = useState<{ color: string; x: number; y: number } | null>(null);
   const scale = useSharedValue(0);
   const opacity = useSharedValue(0);
+  const activeIdRef = useRef<number | null>(null);
 
   const { width, height } = Dimensions.get('window');
   const maxRadius = Math.ceil(Math.hypot(width, height));
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      prevModeRef.current = themeMode;
+    if (!transition || activeIdRef.current === transition.id) {
       return;
     }
+    activeIdRef.current = transition.id;
 
-    if (prevModeRef.current === themeMode) {
-      return;
-    }
-
-    prevModeRef.current = themeMode;
-
-    // Radial Reveal expanding from the tapped Sun/Moon icon across the full screen
-    const waveColor = themeMode === 'dark' ? '#020617' : '#F8FAFC';
-    const originX = themeOrigin?.x ?? width - 110;
-    const originY = themeOrigin?.y ?? 64;
-
-    setRipple({ color: waveColor, x: originX, y: originY });
-
+    // Phase 1: Solid radial reveal expands outward from the tapped Sun/Moon icon
     scale.value = 0.01;
-    opacity.value = 0.94;
+    opacity.value = 1;
 
-    scale.value = withTiming(1, {
-      duration: 520,
+    scale.value = withTiming(1.05, {
+      duration: 340,
       easing: Easing.out(Easing.cubic),
     });
-    opacity.value = withTiming(
-      0,
-      { duration: 540, easing: Easing.inOut(Easing.quad) },
-      (finished) => {
-        if (finished) {
-          runOnJS(setRipple)(null);
+
+    // Phase 2: Switch actual app theme seamlessly while the radial circle covers the screen
+    const applyTimer = setTimeout(() => {
+      dispatch(setThemeMode(transition.target));
+      setColorScheme(transition.target);
+      void saveStoredTheme(transition.target);
+    }, 220);
+
+    // Phase 3: Smoothly dissolve the overlay to reveal the freshly themed screen underneath
+    const fadeTimer = setTimeout(() => {
+      const doneId = transition.id;
+      opacity.value = withTiming(
+        0,
+        { duration: 200, easing: Easing.out(Easing.quad) },
+        (finished) => {
+          if (finished) {
+            runOnJS(dispatch)(finishThemeTransition(doneId));
+          }
         }
-      }
-    );
-  }, [themeMode, themeOrigin, width, scale, opacity]);
+      );
+    }, 340);
+
+    return () => {
+      clearTimeout(applyTimer);
+      clearTimeout(fadeTimer);
+    };
+  }, [transition, dispatch, setColorScheme, scale, opacity]);
 
   const circleStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [{ scale: scale.value }],
   }));
 
-  if (!ripple) {
+  if (!transition) {
     return null;
   }
+
+  const revealBg = transition.target === 'dark' ? '#020617' : '#F8FAFC';
 
   return (
     <View
@@ -79,12 +90,12 @@ export function ThemeTransitionOverlay(): JSX.Element | null {
         style={[
           {
             position: 'absolute',
-            left: ripple.x - maxRadius,
-            top: ripple.y - maxRadius,
+            left: transition.x - maxRadius,
+            top: transition.y - maxRadius,
             width: maxRadius * 2,
             height: maxRadius * 2,
             borderRadius: maxRadius,
-            backgroundColor: ripple.color,
+            backgroundColor: revealBg,
           },
           circleStyle,
         ]}

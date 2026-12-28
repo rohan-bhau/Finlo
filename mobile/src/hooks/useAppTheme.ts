@@ -1,10 +1,8 @@
-import { useColorScheme } from 'nativewind';
+import { Dimensions } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../store';
 import {
-  saveStoredTheme,
-  setThemeMode,
-  setThemeOrigin,
+  startThemeTransition,
   type ThemeMode,
   type ThemeOrigin,
 } from '../store/uiSlice';
@@ -30,14 +28,20 @@ export function useAppTheme(): {
 } {
   const dispatch = useDispatch<AppDispatch>();
   const mode = useSelector((state: RootState) => state.ui.themeMode);
-  const { setColorScheme } = useColorScheme();
   const isDark = mode === 'dark';
 
   function switchTheme(next: ThemeMode, origin?: ThemeOrigin): void {
-    dispatch(setThemeOrigin(origin ?? null));
-    dispatch(setThemeMode(next));
-    setColorScheme(next);
-    void saveStoredTheme(next);
+    if (next === mode) {
+      return;
+    }
+    const { width } = Dimensions.get('window');
+    dispatch(
+      startThemeTransition({
+        target: next,
+        x: origin?.x ?? width - 110,
+        y: origin?.y ?? 64,
+      })
+    );
   }
 
   return {

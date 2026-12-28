@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { FormInput } from '../../src/components/FormInput';
+import { FontSizeSlider } from '../../src/components/FontSizeSlider';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import type { AppDispatch, RootState } from '../../src/store';
 import { setAuthenticated } from '../../src/store/authSlice';
@@ -90,6 +91,8 @@ export default function EditProfileScreen(): JSX.Element {
       </View>
 
       <PrimaryButton label="Save profile" isLoading={isLoading} onPress={() => void handleSave()} />
+
+      <FontSizeSlider />
 
       {profile ? (
         <View className="mt-6 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
