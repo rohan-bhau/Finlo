@@ -225,12 +225,12 @@ export default function AiCoachScreen(): JSX.Element {
                   className={`max-w-[88%] rounded-xl px-4 py-3 ${
                     msg.role === 'user'
                       ? 'bg-brand'
-                      : 'border border-surface-border bg-surface'
+                      : 'border border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                   }`}
                 >
                   <Text
                     className={`text-sm leading-5 ${
-                      msg.role === 'user' ? 'text-white' : 'text-ink'
+                      msg.role === 'user' ? 'text-white' : 'text-ink dark:text-slate-100'
                     }`}
                   >
                     {msg.content}
@@ -244,21 +244,29 @@ export default function AiCoachScreen(): JSX.Element {
                       return (
                         <View
                           key={draft.id}
-                          className="rounded-xl border border-brand/40 bg-surface p-4"
+                          className="rounded-xl border border-brand/40 bg-surface p-4 dark:border-emerald-800 dark:bg-slate-900"
                         >
-                          <Text className="text-sm font-bold text-ink">{draft.title}</Text>
+                          <Text className="text-sm font-bold text-ink dark:text-slate-50">
+                            {draft.title}
+                          </Text>
                           <View className="mt-2 gap-1">
                             {draft.summaryLines.map((line) => (
-                              <Text key={line} className="text-xs text-ink-secondary">
+                              <Text
+                                key={line}
+                                className="text-xs text-ink-secondary dark:text-slate-300"
+                              >
                                 {line}
                               </Text>
                             ))}
                           </View>
 
                           {draft.diffRows.length > 0 ? (
-                            <View className="mt-2.5 rounded-lg bg-surface-muted p-2.5 gap-1">
+                            <View className="mt-2.5 gap-1 rounded-lg bg-surface-muted p-2.5 dark:bg-slate-800">
                               {draft.diffRows.map((row) => (
-                                <Text key={row.field} className="text-xs text-ink">
+                                <Text
+                                  key={row.field}
+                                  className="text-xs text-ink dark:text-slate-100"
+                                >
                                   {row.field}: {row.before} {'->'} {row.after}
                                 </Text>
                               ))}

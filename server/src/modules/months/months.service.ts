@@ -1,3 +1,4 @@
+import type { MonthLedger } from '@prisma/client';
 import {
   ERROR_CODES,
   computeSafeDailySpendPaisa,
@@ -11,7 +12,54 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { listTransactions } from '../transactions/transactions.service.js';
 import { listWallets } from '../wallets/wallets.service.js';
-import { getDatePartsInTimezone, syncMonthStatuses } from './month.helper.js';
+import {
+  getDatePartsInTimezone,
+  getYearMonthInTimezone,
+  syncMonthStatuses,
+} from './month.helper.js';
+
+// Fast-path read check avoids opening a write transaction on every GET when month statuses are already up to date
+async function ensureCurrentLedgerFast(
+  userId: string,
+  now: Date
+): Promise<{ timezone: string; currentLedger: MonthLedger; graceLedger: MonthLedger | null }> {
+  const [user, openOrGrace] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    }),
+    prisma.monthLedger.findMany({
+      where: { userId, status: { in: ['OPEN', 'GRACE'] } },
+      orderBy: { yearMonth: 'desc' },
+    }),
+  ]);
+
+  const timezone = user?.timezone ?? 'Asia/Dhaka';
+  const currentYearMonth = getYearMonthInTimezone(now, timezone);
+
+  const currentExisting = openOrGrace.find(
+    (l) => l.yearMonth === currentYearMonth && l.status === 'OPEN'
+  );
+  const needsTransition = openOrGrace.some((l) => {
+    if (l.yearMonth >= currentYearMonth) return false;
+    if (l.status === 'OPEN') return true;
+    return now >= l.graceEndsAt;
+  });
+
+  if (currentExisting && !needsTransition) {
+    const graceLedger = openOrGrace.find((l) => l.status === 'GRACE') ?? null;
+    return { timezone, currentLedger: currentExisting, graceLedger };
+  }
+
+  const currentLedger = await prisma.$transaction((tx) =>
+    syncMonthStatuses(tx, userId, timezone, now)
+  );
+  const graceLedger = await prisma.monthLedger.findFirst({
+    where: { userId, status: 'GRACE' },
+    orderBy: { yearMonth: 'desc' },
+  });
+  return { timezone, currentLedger, graceLedger };
+}
 
 function getDaysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -73,25 +121,13 @@ async function computeMonthTotalsAndBreakdown(
 }
 
 export async function getCurrentDashboard(userId: string): Promise<DashboardSummaryDto> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { timezone: true },
-  });
-  const timezone = user?.timezone ?? 'Asia/Dhaka';
   const now = new Date();
+  const { timezone, currentLedger, graceLedger } = await ensureCurrentLedgerFast(userId, now);
 
-  const currentLedger = await prisma.$transaction((tx) =>
-    syncMonthStatuses(tx, userId, timezone, now)
-  );
-
-  const [totals, wallets, recent, graceLedger] = await Promise.all([
+  const [totals, wallets, recent] = await Promise.all([
     computeMonthTotalsAndBreakdown(userId, currentLedger.id),
     listWallets(userId, false),
     listTransactions(userId, { limit: 5 }),
-    prisma.monthLedger.findFirst({
-      where: { userId, status: 'GRACE' },
-      orderBy: { yearMonth: 'desc' },
-    }),
   ]);
 
   const totalAvailablePaisa = wallets.reduce((sum, w) => sum + w.balancePaisa, 0);
@@ -133,22 +169,17 @@ export async function getCurrentDashboard(userId: string): Promise<DashboardSumm
 }
 
 export async function listMonthCards(userId: string): Promise<MonthCardDto[]> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { timezone: true },
-  });
-  const timezone = user?.timezone ?? 'Asia/Dhaka';
   const now = new Date();
+  await ensureCurrentLedgerFast(userId, now);
 
-  await prisma.$transaction((tx) => syncMonthStatuses(tx, userId, timezone, now));
-
-  const ledgers = await prisma.monthLedger.findMany({
-    where: { userId },
-    orderBy: { yearMonth: 'desc' },
-    take: 36,
-  });
-
-  const wallets = await listWallets(userId, true);
+  const [ledgers, wallets] = await Promise.all([
+    prisma.monthLedger.findMany({
+      where: { userId },
+      orderBy: { yearMonth: 'desc' },
+      take: 36,
+    }),
+    listWallets(userId, true),
+  ]);
   const currentTotalPaisa = wallets.reduce((sum, w) => sum + w.balancePaisa, 0);
 
   const cards = await Promise.all(
@@ -188,14 +219,8 @@ export async function getMonthDetail(
   userId: string,
   yearMonth: string
 ): Promise<MonthDetailDto> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { timezone: true },
-  });
-  const timezone = user?.timezone ?? 'Asia/Dhaka';
   const now = new Date();
-
-  await prisma.$transaction((tx) => syncMonthStatuses(tx, userId, timezone, now));
+  await ensureCurrentLedgerFast(userId, now);
 
   const ledger = await prisma.monthLedger.findUnique({
     where: { userId_yearMonth: { userId, yearMonth } },

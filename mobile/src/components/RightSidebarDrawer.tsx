@@ -134,6 +134,15 @@ export function RightSidebarDrawer(): JSX.Element {
             </View>
 
             <ScrollView className="flex-1 px-4 pt-4">
+              <View className="mb-4 overflow-hidden rounded-xl border border-brand/30 bg-surface dark:border-emerald-900 dark:bg-slate-900">
+                <DrawerRow
+                  label="How to use Finlo"
+                  subtitle="Wallets, cash-out fees & 3-day lock guide"
+                  icon={<BookOpen size={20} color={colors.brand} />}
+                  onPress={() => navigateTo('/(settings)/guide')}
+                />
+              </View>
+
               <View className="mb-5 rounded-xl border border-surface-border bg-surface p-3.5 dark:border-slate-800 dark:bg-slate-900">
                 <Text className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                   Appearance
@@ -226,15 +235,9 @@ export function RightSidebarDrawer(): JSX.Element {
                 />
                 <DrawerRow
                   label="Export monthly data"
-                  subtitle="CSV or JSON report"
+                  subtitle="Download CSV or Excel (.xlsx)"
                   icon={<Download size={20} color={colors.inkSecondary} />}
                   onPress={() => navigateTo('/(settings)/export')}
-                />
-                <DrawerRow
-                  label="How to use Finlo"
-                  subtitle="Wallets, cash-out fees & lock guide"
-                  icon={<BookOpen size={20} color={colors.info} />}
-                  onPress={() => navigateTo('/(settings)/guide')}
                 />
               </View>
 

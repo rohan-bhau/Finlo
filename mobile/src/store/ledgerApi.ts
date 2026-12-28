@@ -33,7 +33,19 @@ export const ledgerApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Wallets'],
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+              draft.data.wallets.push(data.data.wallet);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
+      invalidatesTags: ['Wallets', 'Months'],
     }),
     completeOnboarding: builder.mutation<
       ApiSuccessResponse<{ wallets: WalletDto[]; timezone: string }>,
@@ -89,6 +101,18 @@ export const ledgerApi = baseApi.injectEndpoints({
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+              draft.data.items.unshift(data.data.transaction);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Wallets', 'Transactions', 'Months'],
     }),
     createExpense: builder.mutation<
@@ -101,6 +125,18 @@ export const ledgerApi = baseApi.injectEndpoints({
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+              draft.data.items.unshift(data.data.transaction);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Wallets', 'Transactions', 'Months'],
     }),
     createTransfer: builder.mutation<
@@ -113,6 +149,21 @@ export const ledgerApi = baseApi.injectEndpoints({
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+              if (data.data.chargeExpense) {
+                draft.data.items.unshift(data.data.chargeExpense);
+              }
+              draft.data.items.unshift(data.data.transfer);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
     }),
     updateTransaction: builder.mutation<
@@ -124,6 +175,21 @@ export const ledgerApi = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+              const idx = draft.data.items.findIndex((item) => item.id === id);
+              if (idx !== -1) {
+                draft.data.items[idx] = data.data.transaction;
+              }
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
     }),
     deleteTransaction: builder.mutation<
@@ -134,6 +200,26 @@ export const ledgerApi = baseApi.injectEndpoints({
         url: `/transactions/${id}`,
         method: 'DELETE',
       }),
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+            draft.data.items = draft.data.items.filter((item) => item.id !== id);
+          })
+        );
+        try {
+          const { data } = await queryFulfilled;
+          const linkedId = data.data.deletedLinkedChargeId;
+          if (linkedId) {
+            dispatch(
+              ledgerApi.util.updateQueryData('getTransactions', { limit: 50 }, (draft) => {
+                draft.data.items = draft.data.items.filter((item) => item.id !== linkedId);
+              })
+            );
+          }
+        } catch {
+          patch.undo();
+        }
+      },
       invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges'],
     }),
   }),

@@ -16,6 +16,7 @@ export default function HisabLedgerScreen(): JSX.Element {
   const [typeFilter, setTypeFilter] = useState<FilterType>('ALL');
   const [walletFilter, setWalletFilter] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   useEffect(() => {
     if (params.type === 'EXPENSE' || params.type === 'INCOME' || params.type === 'TRANSFER') {
@@ -27,12 +28,21 @@ export default function HisabLedgerScreen(): JSX.Element {
   }, [params.type, params.walletId]);
 
   const { data: walletsRes } = useGetWalletsQuery();
-  const { data, isLoading, isFetching, refetch } = useGetTransactionsQuery({
+  const { data, isLoading, refetch } = useGetTransactionsQuery({
     ...(typeFilter !== 'ALL' ? { type: typeFilter } : {}),
     ...(walletFilter ? { walletId: walletFilter } : {}),
     ...(search.trim() ? { search: search.trim() } : {}),
     limit: 50,
   });
+
+  async function handleManualRefresh(): Promise<void> {
+    setIsManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsManualRefreshing(false);
+    }
+  }
 
   const wallets = walletsRes?.data.wallets ?? [];
   const items = data?.data.items ?? [];
@@ -143,10 +153,13 @@ export default function HisabLedgerScreen(): JSX.Element {
       <ScrollView
         className="flex-1 px-4 pt-3.5"
         refreshControl={
-          <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => void refetch()} />
+          <RefreshControl
+            refreshing={isManualRefreshing}
+            onRefresh={() => void handleManualRefresh()}
+          />
         }
       >
-        {isLoading ? (
+        {isLoading && !data ? (
           <View className="gap-2.5">
             {[1, 2, 3, 4, 5].map((i) => (
               <View key={i} className="h-16 rounded-2xl bg-surface-border dark:bg-slate-800" />

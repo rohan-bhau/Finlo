@@ -45,7 +45,7 @@ export const exportQuerySchema = z
       .string()
       .regex(/^\d{4}-\d{2}$/, 'yearMonth must be YYYY-MM')
       .optional(),
-    format: z.enum(['csv', 'json']).default('csv'),
+    format: z.enum(['csv', 'xlsx', 'json']).default('csv'),
   })
   .strict();
 

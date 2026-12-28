@@ -22,6 +22,7 @@ import type {
   WalletDto,
 } from '@finlo/shared';
 import { baseApi } from './api';
+import { ledgerApi } from './ledgerApi';
 
 export const phase3Api = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -56,6 +57,24 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          const updated = data.data.budget;
+          dispatch(
+            phase3Api.util.updateQueryData('getBudgets', undefined, (draft) => {
+              const idx = draft.data.budgets.findIndex((b) => b.id === updated.id);
+              if (idx !== -1) {
+                draft.data.budgets[idx] = updated;
+              } else {
+                draft.data.budgets.push(updated);
+              }
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Budgets'],
     }),
     getProfile: builder.query<ApiSuccessResponse<{ profile: ProfileDto }>, void>({
@@ -71,6 +90,19 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      async onQueryStarted(body, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          phase3Api.util.updateQueryData('getProfile', undefined, (draft) => {
+            if (body.name !== undefined) draft.data.profile.name = body.name;
+            if (body.timezone !== undefined) draft.data.profile.timezone = body.timezone;
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
       invalidatesTags: ['Session', 'Months'],
     }),
     changePassword: builder.mutation<
@@ -93,6 +125,18 @@ export const phase3Api = baseApi.injectEndpoints({
         url: `/profile/sessions/${id}`,
         method: 'DELETE',
       }),
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          phase3Api.util.updateQueryData('getSessions', undefined, (draft) => {
+            draft.data.sessions = draft.data.sessions.filter((s) => s.id !== id);
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
       invalidatesTags: ['Session'],
     }),
     revokeOtherSessions: builder.mutation<ApiSuccessResponse<{ revokedCount: number }>, void>({
@@ -100,6 +144,18 @@ export const phase3Api = baseApi.injectEndpoints({
         url: '/profile/sessions',
         method: 'DELETE',
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          phase3Api.util.updateQueryData('getSessions', undefined, (draft) => {
+            draft.data.sessions = draft.data.sessions.filter((s) => s.isCurrent);
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
       invalidatesTags: ['Session'],
     }),
     deleteAccount: builder.mutation<ApiSuccessResponse<{ deleted: true }>, DeleteAccountInput>({
@@ -118,6 +174,16 @@ export const phase3Api = baseApi.injectEndpoints({
         params,
       }),
     }),
+    createExportTicket: builder.mutation<
+      ApiSuccessResponse<{ ticket: string; filename: string; downloadPath: string }>,
+      ExportQueryInput
+    >({
+      query: (body) => ({
+        url: '/profile/export-ticket',
+        method: 'POST',
+        body,
+      }),
+    }),
     updateWallet: builder.mutation<
       ApiSuccessResponse<{ wallet: WalletDto }>,
       { id: string; body: UpdateWalletInput }
@@ -127,6 +193,22 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
+        const patchWallets = dispatch(
+          ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+            const w = draft.data.wallets.find((item) => item.id === id);
+            if (w) {
+              if (body.name !== undefined) w.name = body.name;
+              if (body.isArchived !== undefined) w.isArchived = body.isArchived;
+            }
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patchWallets.undo();
+        }
+      },
       invalidatesTags: ['Wallets', 'Months'],
     }),
     createCategory: builder.mutation<
@@ -138,6 +220,18 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getCategories', undefined, (draft) => {
+              draft.data.categories.push(data.data.category);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Categories'],
     }),
     updateCategory: builder.mutation<
@@ -149,6 +243,24 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          ledgerApi.util.updateQueryData('getCategories', undefined, (draft) => {
+            const cat = draft.data.categories.find((c) => c.id === id);
+            if (cat) {
+              if (body.name !== undefined) cat.name = body.name;
+              if (body.presetDescriptions !== undefined) {
+                cat.presetDescriptions = body.presetDescriptions;
+              }
+            }
+          })
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
       invalidatesTags: ['Categories'],
     }),
     createIncomeSource: builder.mutation<
@@ -160,6 +272,18 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getIncomeSources', undefined, (draft) => {
+              draft.data.sources.push(data.data.source);
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Categories'],
     }),
     updateChargeRule: builder.mutation<
@@ -171,6 +295,21 @@ export const phase3Api = baseApi.injectEndpoints({
         method: 'PATCH',
         body,
       }),
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            ledgerApi.util.updateQueryData('getChargeRules', undefined, (draft) => {
+              const idx = draft.data.rules.findIndex((r) => r.id === id);
+              if (idx !== -1) {
+                draft.data.rules[idx] = data.data.rule;
+              }
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
       invalidatesTags: ['Charges'],
     }),
     resetChargeRules: builder.mutation<ApiSuccessResponse<{ rules: ChargeRuleDto[] }>, void>({
@@ -197,6 +336,7 @@ export const {
   useRevokeOtherSessionsMutation,
   useDeleteAccountMutation,
   useLazyExportLedgerDataQuery,
+  useCreateExportTicketMutation,
   useUpdateWalletMutation,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,

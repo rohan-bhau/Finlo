@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import type { ExportQueryInput } from '@finlo/shared';
 import {
   changeUserPassword,
+  consumeExportDownloadTicket,
+  createExportDownloadTicket,
   deleteUserAccount,
   exportUserLedgerData,
   getUserProfile,
@@ -113,6 +115,35 @@ export async function exportDataController(
       req.query as unknown as ExportQueryInput
     );
     res.status(200).json({ success: true, data: exported });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function createExportTicketController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const data = await createExportDownloadTicket(req.auth!.userId, req.body as ExportQueryInput);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadExportFileController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const file = await consumeExportDownloadTicket(String(req.params.ticket));
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(file.buffer);
   } catch (err) {
     next(err);
   }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +9,18 @@ import { useGetMonthCardsQuery } from '../../src/store/phase3Api';
 
 export default function MonthsArchiveScreen(): JSX.Element {
   const router = useRouter();
-  const { data, isLoading, isFetching, refetch } = useGetMonthCardsQuery();
+  const { data, isLoading, refetch } = useGetMonthCardsQuery();
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const months = data?.data.months ?? [];
+
+  async function handleManualRefresh(): Promise<void> {
+    setIsManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsManualRefreshing(false);
+    }
+  }
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
@@ -21,10 +32,13 @@ export default function MonthsArchiveScreen(): JSX.Element {
       <ScrollView
         className="flex-1 px-4 pt-4"
         refreshControl={
-          <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => void refetch()} />
+          <RefreshControl
+            refreshing={isManualRefreshing}
+            onRefresh={() => void handleManualRefresh()}
+          />
         }
       >
-        {isLoading ? (
+        {isLoading && !data ? (
           <View className="gap-3">
             {[1, 2, 3].map((i) => (
               <View key={i} className="h-36 rounded-2xl bg-surface-border dark:bg-slate-800" />

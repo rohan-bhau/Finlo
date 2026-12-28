@@ -3,10 +3,13 @@ import { useSelector } from 'react-redux';
 import { CalendarDays, Home, ListOrdered, MessageSquare } from 'lucide-react-native';
 import type { RootState } from '../../src/store';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { usePrefetchCoreData } from '../../src/hooks/usePrefetchCoreData';
 
 export default function TabsLayout(): JSX.Element | null {
   const status = useSelector((state: RootState) => state.auth.status);
   const { colors } = useAppTheme();
+
+  usePrefetchCoreData();
 
   if (status !== 'authenticated') {
     return null;

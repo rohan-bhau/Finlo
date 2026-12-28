@@ -11,6 +11,7 @@ interface AppHeaderProps {
   title?: string;
   subtitle?: string;
   badge?: string;
+  badgeElement?: JSX.Element;
   showLogo?: boolean;
   rightExtra?: JSX.Element;
 }
@@ -19,6 +20,7 @@ export function AppHeader({
   title,
   subtitle,
   badge,
+  badgeElement,
   showLogo = false,
   rightExtra,
 }: AppHeaderProps): JSX.Element {
@@ -40,7 +42,9 @@ export function AppHeader({
                 <Text className="text-xl font-bold tracking-tight text-ink dark:text-slate-50">
                   Finlo
                 </Text>
-                {badge ? (
+                {badgeElement ? (
+                  badgeElement
+                ) : badge ? (
                   <View className="rounded-full bg-brand-tint px-2.5 py-0.5 dark:bg-emerald-950">
                     <Text className="text-xs font-semibold text-brand-dark dark:text-emerald-300">
                       {badge}

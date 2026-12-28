@@ -40,6 +40,9 @@ const baseQueryWithAuthGuard: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: 'finloApi',
   baseQuery: baseQueryWithAuthGuard,
+  // Keep cached queries warm across screen transitions for instant navigation
+  keepUnusedDataFor: 1800,
+  refetchOnReconnect: true,
   tagTypes: ['Session', 'Wallets', 'Categories', 'Transactions', 'Months', 'Charges', 'Budgets'],
   endpoints: () => ({}),
 });

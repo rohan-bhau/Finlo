@@ -12,6 +12,7 @@ import {
   Plus,
 } from 'lucide-react-native';
 import { formatBdtFromPaisa } from '@finlo/shared';
+import { AnimatedDatePill } from '../../src/components/AnimatedDatePill';
 import { AppHeader } from '../../src/components/AppHeader';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import type { AppDispatch, RootState } from '../../src/store';
@@ -30,14 +31,24 @@ export default function HomeDashboardScreen(): JSX.Element {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const user = useSelector((state: RootState) => state.auth.user);
-  const { data, isLoading, isError, isFetching, refetch } = useGetDashboardQuery();
+  const { data, isLoading, isError, refetch } = useGetDashboardQuery();
   const [updateProfile, { isLoading: isUpdatingTz }] = useUpdateProfileMutation();
   const [dismissedTzBanner, setDismissedTzBanner] = useState(false);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const summary = data?.data;
   const deviceTz = detectDeviceTimezone();
   const hasTimezoneMismatch =
     Boolean(summary && !dismissedTzBanner && summary.timezone !== deviceTz);
+
+  async function handleManualRefresh(): Promise<void> {
+    setIsManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsManualRefreshing(false);
+    }
+  }
 
   async function handleSwitchTimezone(): Promise<void> {
     try {
@@ -53,12 +64,18 @@ export default function HomeDashboardScreen(): JSX.Element {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-surface-muted dark:bg-slate-950">
-      <AppHeader showLogo badge={summary?.yearMonth} />
+      <AppHeader
+        showLogo
+        badgeElement={<AnimatedDatePill timezone={summary?.timezone ?? deviceTz} />}
+      />
 
       <ScrollView
         className="flex-1 px-4 pt-4"
         refreshControl={
-          <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => void refetch()} />
+          <RefreshControl
+            refreshing={isManualRefreshing}
+            onRefresh={() => void handleManualRefresh()}
+          />
         }
       >
         {summary?.activeGraceMonth ? (
@@ -111,7 +128,7 @@ export default function HomeDashboardScreen(): JSX.Element {
           </View>
         ) : null}
 
-        {isLoading ? (
+        {isLoading && !summary ? (
           <View className="gap-3">
             <View className="h-40 rounded-2xl bg-surface-border dark:bg-slate-800" />
             <View className="flex-row gap-3">

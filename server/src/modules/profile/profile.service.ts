@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import {
   ERROR_CODES,
@@ -11,6 +12,25 @@ import {
 } from '@finlo/shared';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../lib/errors.js';
+import { buildXlsxWorkbook } from '../../lib/xlsxBuilder.js';
+
+interface ExportTicketRecord {
+  userId: string;
+  query: ExportQueryInput;
+  expiresAt: number;
+}
+
+const exportTicketStore = new Map<string, ExportTicketRecord>();
+const EXPORT_TICKET_TTL_MS = 90 * 1000;
+
+function pruneExpiredTickets(): void {
+  const now = Date.now();
+  for (const [token, record] of exportTicketStore.entries()) {
+    if (record.expiresAt <= now) {
+      exportTicketStore.delete(token);
+    }
+  }
+}
 
 export async function getUserProfile(userId: string): Promise<ProfileDto> {
   const user = await prisma.user.findUnique({
@@ -168,10 +188,7 @@ export async function deleteUserAccount(
   return { deleted: true };
 }
 
-export async function exportUserLedgerData(
-  userId: string,
-  query: ExportQueryInput
-): Promise<{ filename: string; contentType: string; content: string }> {
+async function loadExportTransactions(userId: string, query: ExportQueryInput) {
   let monthLedgerId: string | undefined;
   if (query.yearMonth) {
     const ledger = await prisma.monthLedger.findUnique({
@@ -184,7 +201,7 @@ export async function exportUserLedgerData(
     monthLedgerId = ledger.id;
   }
 
-  const rows = await prisma.transaction.findMany({
+  return prisma.transaction.findMany({
     where: {
       userId,
       ...(monthLedgerId ? { monthLedgerId } : {}),
@@ -199,7 +216,13 @@ export async function exportUserLedgerData(
     orderBy: [{ occurredAt: 'desc' }],
     take: 5000,
   });
+}
 
+export async function exportUserLedgerFile(
+  userId: string,
+  query: ExportQueryInput
+): Promise<{ filename: string; contentType: string; buffer: Buffer }> {
+  const rows = await loadExportTransactions(userId, query);
   const suffix = query.yearMonth ?? 'all';
 
   if (query.format === 'json') {
@@ -219,7 +242,7 @@ export async function exportUserLedgerData(
     return {
       filename: `finlo-${suffix}.json`,
       contentType: 'application/json; charset=utf-8',
-      content: JSON.stringify(payload, null, 2),
+      buffer: Buffer.from(JSON.stringify(payload, null, 2), 'utf8'),
     };
   }
 
@@ -235,6 +258,27 @@ export async function exportUserLedgerData(
     'Description',
     'Origin',
   ];
+
+  if (query.format === 'xlsx') {
+    const sheetRows = rows.map((r) => [
+      r.occurredAt.toISOString().replace('T', ' ').slice(0, 19),
+      r.monthLedger.yearMonth,
+      r.type,
+      Number((Number(r.amountPaisa) / 100).toFixed(2)),
+      r.wallet.name,
+      r.toWallet?.name ?? '',
+      r.category?.name ?? '',
+      r.incomeSource?.name ?? '',
+      r.description,
+      r.createdVia,
+    ]);
+
+    return {
+      filename: `finlo-${suffix}.xlsx`,
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: buildXlsxWorkbook(`Finlo ${suffix}`, headers, sheetRows),
+    };
+  }
 
   const lines = [
     headers.join(','),
@@ -256,9 +300,67 @@ export async function exportUserLedgerData(
     ),
   ];
 
+  // UTF-8 BOM ensures Excel opens CSV files with clean character encoding
   return {
     filename: `finlo-${suffix}.csv`,
     contentType: 'text/csv; charset=utf-8',
-    content: lines.join('\n'),
+    buffer: Buffer.from(`\uFEFF${lines.join('\r\n')}`, 'utf8'),
   };
+}
+
+export async function exportUserLedgerData(
+  userId: string,
+  query: ExportQueryInput
+): Promise<{ filename: string; contentType: string; content: string }> {
+  const file = await exportUserLedgerFile(userId, query);
+  return {
+    filename: file.filename,
+    contentType: file.contentType,
+    content: query.format === 'xlsx' ? file.buffer.toString('base64') : file.buffer.toString('utf8'),
+  };
+}
+
+export async function createExportDownloadTicket(
+  userId: string,
+  query: ExportQueryInput
+): Promise<{ ticket: string; filename: string; downloadPath: string }> {
+  pruneExpiredTickets();
+
+  if (query.yearMonth) {
+    const ledger = await prisma.monthLedger.findUnique({
+      where: { userId_yearMonth: { userId, yearMonth: query.yearMonth } },
+      select: { id: true },
+    });
+    if (!ledger) {
+      throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Month ledger not found');
+    }
+  }
+
+  const ticket = randomBytes(32).toString('hex');
+  const suffix = query.yearMonth ?? 'all';
+  const filename = `finlo-${suffix}.${query.format}`;
+
+  exportTicketStore.set(ticket, {
+    userId,
+    query,
+    expiresAt: Date.now() + EXPORT_TICKET_TTL_MS,
+  });
+
+  return {
+    ticket,
+    filename,
+    downloadPath: `/api/profile/export-download/${ticket}`,
+  };
+}
+
+export async function consumeExportDownloadTicket(
+  ticket: string
+): Promise<{ filename: string; contentType: string; buffer: Buffer }> {
+  pruneExpiredTickets();
+  const record = exportTicketStore.get(ticket);
+  if (!record || record.expiresAt <= Date.now()) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Download link expired or invalid');
+  }
+  exportTicketStore.delete(ticket);
+  return exportUserLedgerFile(record.userId, record.query);
 }
