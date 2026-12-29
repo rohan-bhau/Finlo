@@ -43,7 +43,7 @@ export const aiApi = baseApi.injectEndpoints({
         method: 'POST',
         headers: { 'Idempotency-Key': buildIdempotencyKey() },
       }),
-      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges', 'Budgets'],
+      invalidatesTags: ['Wallets', 'Transactions', 'Months', 'Charges', 'Budgets', 'Hawlats'],
     }),
     cancelAiDraft: builder.mutation<
       ApiSuccessResponse<{ draftId: string; status: 'CANCELLED' }>,

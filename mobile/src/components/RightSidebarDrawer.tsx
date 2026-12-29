@@ -13,6 +13,7 @@ import {
   BookOpen,
   ChevronRight,
   Download,
+  HandCoins,
   Landmark,
   Layers,
   LogOut,
@@ -219,6 +220,12 @@ export function RightSidebarDrawer(): JSX.Element | null {
                   subtitle="Cash, bKash, Bank, Nagad, Rocket"
                   icon={<Wallet size={20} color={colors.brand} />}
                   onPress={() => navigateTo('/(settings)/wallets')}
+                />
+                <DrawerRow
+                  label="Hawlat / Dhar"
+                  subtitle="Track borrowed & lent money"
+                  icon={<HandCoins size={20} color={colors.brand} />}
+                  onPress={() => navigateTo('/(settings)/hawlats')}
                 />
                 <DrawerRow
                   label="Categories & sources"

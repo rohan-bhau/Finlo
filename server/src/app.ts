@@ -16,6 +16,7 @@ import { monthsRouter } from './modules/months/months.routes.js';
 import { budgetsRouter } from './modules/budgets/budgets.routes.js';
 import { profileRouter } from './modules/profile/profile.routes.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
+import { hawlatsRouter } from './modules/hawlats/hawlats.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -54,6 +55,7 @@ export function createApp(): Express {
   app.use('/api/budgets', budgetsRouter);
   app.use('/api/profile', profileRouter);
   app.use('/api/ai', aiRouter);
+  app.use('/api/hawlats', hawlatsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

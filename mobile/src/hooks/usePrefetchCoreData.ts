@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../store';
 import { aiApi } from '../store/aiApi';
+import { hawlatApi } from '../store/hawlatApi';
 import { ledgerApi } from '../store/ledgerApi';
 import { phase3Api } from '../store/phase3Api';
 
@@ -36,5 +37,6 @@ export function usePrefetchCoreData(): void {
     dispatch(phase3Api.util.prefetch('getProfile', undefined, opts));
     dispatch(phase3Api.util.prefetch('getSessions', undefined, opts));
     dispatch(aiApi.util.prefetch('getAiInsights', undefined, opts));
+    dispatch(hawlatApi.util.prefetch('getHawlats', undefined, opts));
   }, [dispatch, status]);
 }

@@ -43,6 +43,6 @@ export const baseApi = createApi({
   // Keep cached queries warm across screen transitions for instant navigation
   keepUnusedDataFor: 1800,
   refetchOnReconnect: true,
-  tagTypes: ['Session', 'Wallets', 'Categories', 'Transactions', 'Months', 'Charges', 'Budgets'],
+  tagTypes: ['Session', 'Wallets', 'Categories', 'Transactions', 'Months', 'Charges', 'Budgets', 'Hawlats'],
   endpoints: () => ({}),
 });

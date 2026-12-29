@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
@@ -29,17 +29,35 @@ export function clampFontScale(value: number): number {
   return Math.round(clamped * 20) / 20;
 }
 
+export function detectDeviceTheme(): ThemeMode {
+  if (Platform.OS === 'web') {
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+    } catch {
+      return 'light';
+    }
+    return 'light';
+  }
+  return Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+}
+
 export async function loadStoredTheme(): Promise<ThemeMode> {
   try {
-    if (Platform.OS === 'web') {
-      const val =
-        typeof window !== 'undefined' ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
-      return val === 'dark' ? 'dark' : 'light';
+    const val =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined'
+          ? window.localStorage.getItem(THEME_STORAGE_KEY)
+          : null
+        : await SecureStore.getItemAsync(THEME_STORAGE_KEY);
+    if (val === 'dark' || val === 'light') {
+      return val;
     }
-    const val = await SecureStore.getItemAsync(THEME_STORAGE_KEY);
-    return val === 'dark' ? 'dark' : 'light';
+    // No manual preference saved yet: follow device system theme
+    return detectDeviceTheme();
   } catch {
-    return 'light';
+    return detectDeviceTheme();
   }
 }
 

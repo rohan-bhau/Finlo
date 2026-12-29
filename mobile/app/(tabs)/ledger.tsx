@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, ReceiptText, Search, X } from 'lucide-react-native';
 import { formatBdtFromPaisa, type TransactionDto } from '@finlo/shared';
 import { AppHeader } from '../../src/components/AppHeader';
+import { WalletIcon } from '../../src/components/WalletIcon';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useGetTransactionsQuery, useGetWalletsQuery } from '../../src/store/ledgerApi';
 
@@ -85,6 +86,27 @@ export default function HisabLedgerScreen(): JSX.Element {
     typeFilter !== 'ALL' || walletFilter !== undefined || search.trim().length > 0;
   const activeWalletName = wallets.find((w) => w.id === walletFilter)?.name;
 
+  const quickAddMode =
+    typeFilter === 'INCOME' ? 'income' : typeFilter === 'TRANSFER' ? 'transfer' : 'expense';
+  const quickAddLabel =
+    typeFilter === 'INCOME'
+      ? 'Receive'
+      : typeFilter === 'TRANSFER'
+        ? 'Cash-out'
+        : typeFilter === 'EXPENSE'
+          ? 'Expense'
+          : 'Add';
+
+  function openContextualAdd(): void {
+    router.push({
+      pathname: '/(modals)/quick-add',
+      params: {
+        mode: quickAddMode,
+        ...(walletFilter ? { walletId: walletFilter } : {}),
+      },
+    });
+  }
+
   function clearFilters(): void {
     setTypeFilter('ALL');
     setWalletFilter(undefined);
@@ -98,12 +120,12 @@ export default function HisabLedgerScreen(): JSX.Element {
         subtitle="All transactions and transfers"
         rightExtra={
           <Pressable
-            onPress={() => router.push('/(modals)/quick-add')}
+            onPress={openContextualAdd}
             accessibilityRole="button"
             className="h-10 flex-row items-center gap-1 rounded-xl bg-brand px-3.5"
           >
             <Plus size={17} color="#FFFFFF" />
-            <Text className="text-sm font-semibold text-white">Add</Text>
+            <Text className="text-sm font-semibold text-white">{quickAddLabel}</Text>
           </Pressable>
         }
       />
@@ -183,12 +205,13 @@ export default function HisabLedgerScreen(): JSX.Element {
                 key={w.id}
                 onPress={() => setWalletFilter(w.id)}
                 accessibilityRole="button"
-                className={`rounded-full border px-4 py-2 ${
+                className={`flex-row items-center gap-2 rounded-full border px-3.5 py-1.5 ${
                   walletFilter === w.id
                     ? 'border-brand bg-brand-tint dark:bg-emerald-950'
                     : 'border-surface-border bg-surface dark:border-slate-700 dark:bg-slate-900'
                 }`}
               >
+                <WalletIcon type={w.type} size={20} />
                 <Text className="text-sm font-semibold text-ink dark:text-slate-100">{w.name}</Text>
               </Pressable>
             ))}
@@ -241,12 +264,14 @@ export default function HisabLedgerScreen(): JSX.Element {
                 </Pressable>
               ) : null}
               <Pressable
-                onPress={() => router.push('/(modals)/quick-add')}
+                onPress={openContextualAdd}
                 accessibilityRole="button"
                 className="flex-row items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5"
               >
                 <Plus size={16} color="#FFFFFF" />
-                <Text className="text-sm font-semibold text-white">Add entry</Text>
+                <Text className="text-sm font-semibold text-white">
+                  {quickAddLabel === 'Add' ? 'Add entry' : `Add ${quickAddLabel.toLowerCase()}`}
+                </Text>
               </Pressable>
             </View>
           </View>

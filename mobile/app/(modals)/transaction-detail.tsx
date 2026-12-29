@@ -109,59 +109,63 @@ export default function TransactionDetailModal(): JSX.Element {
 
       <ScrollView className="flex-1 px-4 pt-4">
         {!isWritable ? (
-          <View className="mb-4 flex-row items-center gap-2 rounded-xl border border-surface-border bg-surface p-3.5">
-            <Lock size={16} color="#475569" />
-            <Text className="flex-1 text-xs text-ink-secondary">
+          <View className="mb-4 flex-row items-center gap-2 rounded-xl border border-surface-border bg-surface p-3.5 dark:border-slate-800 dark:bg-slate-900">
+            <Lock size={16} color={colors.inkSecondary} />
+            <Text className="flex-1 text-sm text-ink-secondary dark:text-slate-300">
               {currentTx.yearMonth} is permanently locked. This entry is read-only.
             </Text>
           </View>
         ) : null}
 
         {error ? (
-          <View className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
+          <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
             <Text className="text-sm text-danger">{error}</Text>
           </View>
         ) : null}
 
-        <View className="rounded-xl border border-surface-border bg-surface p-4 gap-2">
-          <Text className="text-xs uppercase text-ink-muted">{currentTx.type}</Text>
-          <Text className="text-2xl font-bold text-ink">
+        <View className="gap-2 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+            {currentTx.type}
+          </Text>
+          <Text className="text-2xl font-bold text-ink dark:text-slate-50">
             {formatBdtFromPaisa(currentTx.amountPaisa)}
           </Text>
-          <Text className="text-xs text-ink-secondary">
+          <Text className="text-sm text-ink-secondary dark:text-slate-300">
             Wallet: {currentTx.walletName}
             {currentTx.toWalletName ? ` -> ${currentTx.toWalletName}` : ''}
           </Text>
           {currentTx.categoryName ? (
-            <Text className="text-xs text-ink-secondary">Category: {currentTx.categoryName}</Text>
+            <Text className="text-sm text-ink-secondary dark:text-slate-300">
+              Category: {currentTx.categoryName}
+            </Text>
           ) : null}
-          <Text className="text-xs text-ink-muted">
+          <Text className="text-xs text-ink-muted dark:text-slate-400">
             Month: {currentTx.yearMonth} | Recorded: {currentTx.occurredAt.slice(0, 10)}
           </Text>
         </View>
 
         {isWritable ? (
-          <View className="mt-5 gap-4">
+          <View className="mt-5 gap-4 pb-8">
             <View>
-              <Text className="mb-1 text-xs font-semibold uppercase text-ink-muted">
+              <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Amount (BDT)
               </Text>
               <TextInput
                 value={amountText}
                 onChangeText={(t) => setAmountText(t.replace(/[^0-9.]/g, ''))}
                 keyboardType="decimal-pad"
-                className="h-12 rounded-lg border border-surface-border bg-surface px-3.5 text-base font-semibold text-ink"
+                className="h-12 rounded-xl border border-surface-border bg-surface px-4 text-base font-semibold text-ink dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
               />
             </View>
 
             <View>
-              <Text className="mb-1 text-xs font-semibold uppercase text-ink-muted">
+              <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Description
               </Text>
               <TextInput
                 value={description}
                 onChangeText={setDescription}
-                className="h-12 rounded-lg border border-surface-border bg-surface px-3.5 text-sm text-ink"
+                className="h-12 rounded-xl border border-surface-border bg-surface px-4 text-base text-ink dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
               />
             </View>
 
@@ -175,10 +179,10 @@ export default function TransactionDetailModal(): JSX.Element {
               onPress={confirmDelete}
               disabled={isDeleting}
               accessibilityRole="button"
-              className="mt-2 h-12 flex-row items-center justify-center gap-2 rounded-lg border border-danger/40 bg-danger/10"
+              className="mt-2 h-12 flex-row items-center justify-center gap-2 rounded-xl bg-danger active:opacity-90"
             >
-              <Trash2 size={16} color="#DC2626" />
-              <Text className="text-sm font-semibold text-danger">Delete transaction</Text>
+              <Trash2 size={16} color="#FFFFFF" />
+              <Text className="text-base font-semibold text-white">Delete transaction</Text>
             </Pressable>
           </View>
         ) : null}

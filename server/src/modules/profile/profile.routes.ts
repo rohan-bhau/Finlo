@@ -3,6 +3,7 @@ import {
   changePasswordSchema,
   deleteAccountSchema,
   exportQuerySchema,
+  setPasswordSchema,
   updateProfileSchema,
 } from '@finlo/shared';
 import { requireAuth } from '../../middleware/auth.js';
@@ -17,6 +18,7 @@ import {
   listSessionsController,
   revokeOtherSessionsController,
   revokeSessionController,
+  setPasswordController,
   updateProfileController,
 } from './profile.controller.js';
 
@@ -32,6 +34,11 @@ profileRouter.post(
   '/change-password',
   validate({ body: changePasswordSchema }),
   changePasswordController
+);
+profileRouter.post(
+  '/set-password',
+  validate({ body: setPasswordSchema }),
+  setPasswordController
 );
 profileRouter.get('/sessions', listSessionsController);
 profileRouter.delete('/sessions/:id', revokeSessionController);

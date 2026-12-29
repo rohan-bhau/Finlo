@@ -8,6 +8,7 @@ import {
 } from '@finlo/shared';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { WalletIcon } from '../../src/components/WalletIcon';
 import { useCreateWalletMutation, useGetWalletsQuery } from '../../src/store/ledgerApi';
 import { useUpdateWalletMutation } from '../../src/store/phase3Api';
 
@@ -47,11 +48,14 @@ export default function ManageWalletsScreen(): JSX.Element {
             key={w.id}
             className="flex-row items-center justify-between rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
           >
-            <View>
-              <Text className="text-base font-bold text-ink dark:text-slate-50">{w.name}</Text>
-              <Text className="mt-0.5 text-sm text-ink-muted dark:text-slate-400">
-                {w.type} | {formatBdtFromPaisa(w.balancePaisa)}
-              </Text>
+            <View className="flex-1 flex-row items-center gap-3 pr-2">
+              <WalletIcon type={w.type} size={34} />
+              <View className="flex-1">
+                <Text className="text-base font-bold text-ink dark:text-slate-50">{w.name}</Text>
+                <Text className="mt-0.5 text-sm text-ink-muted dark:text-slate-400">
+                  {formatBdtFromPaisa(w.balancePaisa)}
+                </Text>
+              </View>
             </View>
             <Pressable
               onPress={() => void updateWallet({ id: w.id, body: { isArchived: true } })}
@@ -76,12 +80,13 @@ export default function ManageWalletsScreen(): JSX.Element {
               key={t}
               onPress={() => setType(t)}
               accessibilityRole="button"
-              className={`rounded-lg border px-3 py-2 ${
+              className={`flex-row items-center gap-1.5 rounded-lg border px-3 py-2 ${
                 type === t
                   ? 'border-brand bg-brand-tint dark:bg-emerald-950'
                   : 'border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
               }`}
             >
+              <WalletIcon type={t} size={18} />
               <Text className="text-xs font-semibold text-ink dark:text-slate-100">{t}</Text>
             </Pressable>
           ))}

@@ -8,6 +8,7 @@ import {
   type ExportQueryInput,
   type ProfileDto,
   type SessionInfoDto,
+  type SetPasswordInput,
   type UpdateProfileInput,
 } from '@finlo/shared';
 import { prisma } from '../../config/prisma.js';
@@ -41,7 +42,7 @@ export async function getUserProfile(userId: string): Promise<ProfileDto> {
     where: { id: userId },
     include: {
       accounts: {
-        select: { providerId: true },
+        select: { providerId: true, password: true },
       },
     },
   });
@@ -50,6 +51,10 @@ export async function getUserProfile(userId: string): Promise<ProfileDto> {
     throw new AppError(404, ERROR_CODES.NOT_FOUND, 'User not found');
   }
 
+  const hasPassword = user.accounts.some(
+    (a) => a.providerId === 'credential' && Boolean(a.password)
+  );
+
   return {
     id: user.id,
     name: user.name,
@@ -57,6 +62,7 @@ export async function getUserProfile(userId: string): Promise<ProfileDto> {
     emailVerified: user.emailVerified,
     timezone: user.timezone,
     providers: Array.from(new Set(user.accounts.map((a) => a.providerId))),
+    hasPassword,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -119,6 +125,43 @@ export async function changeUserPassword(
   return { changed: true, revokedOtherSessions: revoked };
 }
 
+export async function setUserPassword(
+  userId: string,
+  input: SetPasswordInput
+): Promise<{ set: true }> {
+  const existing = await prisma.account.findFirst({
+    where: { userId, providerId: 'credential' },
+  });
+
+  if (existing?.password) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      'Password is already set. Use change password instead.'
+    );
+  }
+
+  const newHash = await hashPassword(input.newPassword);
+
+  if (existing) {
+    await prisma.account.update({
+      where: { id: existing.id },
+      data: { password: newHash },
+    });
+  } else {
+    await prisma.account.create({
+      data: {
+        userId,
+        accountId: userId,
+        providerId: 'credential',
+        password: newHash,
+      },
+    });
+  }
+
+  return { set: true };
+}
+
 export async function listActiveSessions(
   userId: string,
   currentSessionId: string
@@ -169,6 +212,14 @@ export async function deleteUserAccount(
   userId: string,
   input: DeleteAccountInput
 ): Promise<{ deleted: true }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true },
+  });
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, 'User not found');
+  }
+
   const credential = await prisma.account.findFirst({
     where: { userId, providerId: 'credential' },
   });
@@ -188,7 +239,9 @@ export async function deleteUserAccount(
 
   await prisma.$transaction(async (tx) => {
     await tx.transaction.deleteMany({ where: { userId } });
+    await tx.hawlat.deleteMany({ where: { userId } });
     await tx.monthLedger.deleteMany({ where: { userId } });
+    await tx.verification.deleteMany({ where: { identifier: user.email } });
     await tx.user.delete({ where: { id: userId } });
   });
 

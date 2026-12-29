@@ -22,6 +22,12 @@ export const changePasswordSchema = z
   })
   .strict();
 
+export const setPasswordSchema = z
+  .object({
+    newPassword: passwordSchema,
+  })
+  .strict();
+
 export const deleteAccountSchema = z
   .object({
     confirmationText: z.literal('DELETE', {
@@ -51,6 +57,7 @@ export const exportQuerySchema = z
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
 export type UpsertBudgetInput = z.infer<typeof upsertBudgetSchema>;
 export type ExportQueryInput = z.infer<typeof exportQuerySchema>;
@@ -123,6 +130,7 @@ export interface ProfileDto {
   emailVerified: boolean;
   timezone: string;
   providers: string[];
+  hasPassword: boolean;
   createdAt: string;
 }
 

@@ -10,6 +10,7 @@ import {
   listActiveSessions,
   revokeOtherSessions,
   revokeSessionById,
+  setUserPassword,
   updateUserProfile,
 } from './profile.service.js';
 
@@ -46,6 +47,19 @@ export async function changePasswordController(
 ): Promise<void> {
   try {
     const data = await changeUserPassword(req.auth!.userId, req.auth!.sessionId, req.body);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function setPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const data = await setUserPassword(req.auth!.userId, req.body);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);

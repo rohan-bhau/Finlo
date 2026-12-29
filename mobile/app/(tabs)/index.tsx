@@ -7,7 +7,9 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
+  ChevronRight,
   Globe,
+  HandCoins,
   Mic,
   Plus,
 } from 'lucide-react-native';
@@ -15,8 +17,10 @@ import { formatBdtFromPaisa } from '@finlo/shared';
 import { AnimatedDatePill } from '../../src/components/AnimatedDatePill';
 import { AppHeader } from '../../src/components/AppHeader';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { WalletIcon } from '../../src/components/WalletIcon';
 import type { AppDispatch, RootState } from '../../src/store';
 import { setAuthenticated } from '../../src/store/authSlice';
+import { useGetHawlatsQuery } from '../../src/store/hawlatApi';
 import { useGetDashboardQuery, useUpdateProfileMutation } from '../../src/store/phase3Api';
 
 function detectDeviceTimezone(): string {
@@ -32,11 +36,13 @@ export default function HomeDashboardScreen(): JSX.Element {
   const dispatch = useDispatch<AppDispatch>();
   const user = useSelector((state: RootState) => state.auth.user);
   const { data, isLoading, isError, refetch } = useGetDashboardQuery();
+  const { data: hawlatRes, refetch: refetchHawlats } = useGetHawlatsQuery();
   const [updateProfile, { isLoading: isUpdatingTz }] = useUpdateProfileMutation();
   const [dismissedTzBanner, setDismissedTzBanner] = useState(false);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const summary = data?.data;
+  const hawlatSummary = hawlatRes?.data;
   const deviceTz = detectDeviceTimezone();
   const hasTimezoneMismatch =
     Boolean(summary && !dismissedTzBanner && summary.timezone !== deviceTz);
@@ -44,7 +50,7 @@ export default function HomeDashboardScreen(): JSX.Element {
   async function handleManualRefresh(): Promise<void> {
     setIsManualRefreshing(true);
     try {
-      await refetch();
+      await Promise.all([refetch(), refetchHawlats()]);
     } finally {
       setIsManualRefreshing(false);
     }
@@ -280,6 +286,33 @@ export default function HomeDashboardScreen(): JSX.Element {
               </Pressable>
             </View>
 
+            {hawlatSummary && hawlatSummary.openCount > 0 ? (
+              <Pressable
+                onPress={() => router.push('/(settings)/hawlats')}
+                accessibilityRole="button"
+                className="mt-4 flex-row items-center justify-between rounded-2xl border border-surface-border bg-surface px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <View className="flex-1 flex-row items-center gap-3 pr-2">
+                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-brand-tint dark:bg-emerald-950">
+                    <HandCoins size={18} color="#059669" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-ink dark:text-slate-100">
+                      Hawlat / Dhar
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-ink-muted dark:text-slate-400">
+                      {hawlatSummary.totalOwedByMePaisa > 0 && hawlatSummary.totalOwedToMePaisa > 0
+                        ? `You owe ${formatBdtFromPaisa(hawlatSummary.totalOwedByMePaisa)} • Owed to you ${formatBdtFromPaisa(hawlatSummary.totalOwedToMePaisa)}`
+                        : hawlatSummary.totalOwedByMePaisa > 0
+                          ? `You owe ${formatBdtFromPaisa(hawlatSummary.totalOwedByMePaisa)}`
+                          : `Owed to you ${formatBdtFromPaisa(hawlatSummary.totalOwedToMePaisa)}`}
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={18} color="#94A3B8" />
+              </Pressable>
+            ) : null}
+
             <Text className="mt-6 text-sm font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
               My wallets
             </Text>
@@ -294,12 +327,18 @@ export default function HomeDashboardScreen(): JSX.Element {
                     accessibilityRole="button"
                     className="w-44 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900"
                   >
-                    <Text className="text-sm font-medium text-ink-muted dark:text-slate-400">
-                      {w.name}
-                    </Text>
+                    <View className="flex-row items-center gap-2">
+                      <WalletIcon type={w.type} size={26} />
+                      <Text
+                        numberOfLines={1}
+                        className="flex-1 text-sm font-semibold text-ink-secondary dark:text-slate-300"
+                      >
+                        {w.name}
+                      </Text>
+                    </View>
                     <Text
                       style={{ fontVariant: ['tabular-nums'] }}
-                      className="mt-1 text-lg font-bold text-ink dark:text-slate-50"
+                      className="mt-2 text-lg font-bold text-ink dark:text-slate-50"
                     >
                       {formatBdtFromPaisa(w.balancePaisa)}
                     </Text>

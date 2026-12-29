@@ -20,6 +20,7 @@ export default function SettingsLayout(): JSX.Element {
       <Stack.Screen name="profile" options={{ title: 'Edit Profile' }} />
       <Stack.Screen name="security" options={{ title: 'Security & Sessions' }} />
       <Stack.Screen name="wallets" options={{ title: 'Manage Wallets' }} />
+      <Stack.Screen name="hawlats" options={{ title: 'Hawlat / Dhar' }} />
       <Stack.Screen name="categories" options={{ title: 'Categories & Sources' }} />
       <Stack.Screen name="charges" options={{ title: 'BD Cash-Out & ATM Rules' }} />
       <Stack.Screen name="budgets" options={{ title: 'Monthly Budgets' }} />

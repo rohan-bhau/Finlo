@@ -23,6 +23,7 @@ import {
   type WalletType,
 } from '@finlo/shared';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { WalletIcon } from '../../src/components/WalletIcon';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch } from '../../src/store';
@@ -53,14 +54,14 @@ export default function QuickAddModal(): JSX.Element {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const { colors } = useAppTheme();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; walletId?: string }>();
   const initialMode: EntryMode =
     params.mode === 'income' || params.mode === 'transfer' ? params.mode : 'expense';
 
   const [mode, setMode] = useState<EntryMode>(initialMode);
   const [amountText, setAmountText] = useState('');
   const [description, setDescription] = useState('');
-  const [selectedWalletId, setSelectedWalletId] = useState('');
+  const [selectedWalletId, setSelectedWalletId] = useState(params.walletId ?? '');
   const [toWalletId, setToWalletId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
@@ -159,6 +160,23 @@ export default function QuickAddModal(): JSX.Element {
 
   const activeCategory = categories.find((c) => c.id === selectedCategoryId);
 
+  const requiredPaisa = useMemo(() => {
+    if (!amountPaisa || amountPaisa <= 0) return 0;
+    if (mode === 'expense') return amountPaisa;
+    if (mode === 'transfer') return amountPaisa + (chargePreview?.chargePaisa ?? 0);
+    return 0;
+  }, [mode, amountPaisa, chargePreview]);
+
+  const isInsufficientBalance = Boolean(
+    fromWallet && requiredPaisa > 0 && fromWallet.balancePaisa < requiredPaisa
+  );
+  const shortagePaisa =
+    fromWallet && isInsufficientBalance ? requiredPaisa - fromWallet.balancePaisa : 0;
+  const alternativeWallet = useMemo(() => {
+    if (!isInsufficientBalance) return null;
+    return wallets.find((w) => w.id !== selectedWalletId && w.balancePaisa >= requiredPaisa) ?? null;
+  }, [isInsufficientBalance, wallets, selectedWalletId, requiredPaisa]);
+
   function applySuggestion(item: RepeatSuggestionDto): void {
     setAmountText(String(item.amountPaisa / 100));
     setSelectedCategoryId(item.categoryId);
@@ -177,6 +195,12 @@ export default function QuickAddModal(): JSX.Element {
     }
     if (!selectedWalletId) {
       const msg = 'Select a wallet';
+      setError(msg);
+      dispatch(showToast({ variant: 'error', message: msg }));
+      return;
+    }
+    if (isInsufficientBalance && fromWallet) {
+      const msg = `Insufficient balance in ${fromWallet.name}. Available: ${formatBdtFromPaisa(fromWallet.balancePaisa)}, needed: ${formatBdtFromPaisa(requiredPaisa)}.`;
       setError(msg);
       dispatch(showToast({ variant: 'error', message: msg }));
       return;
@@ -331,13 +355,15 @@ export default function QuickAddModal(): JSX.Element {
 
         <ScrollView className="flex-1 px-4 pt-4" keyboardShouldPersistTaps="handled">
           {error ? (
-            <View className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
+            <View className="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5">
               <Text className="text-sm text-danger">{error}</Text>
             </View>
           ) : null}
 
-          <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
-            <Text className="text-xs font-medium uppercase text-ink-muted">Amount (BDT)</Text>
+          <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
+            <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+              Amount (BDT)
+            </Text>
             <TextInput
               value={amountText}
               onChangeText={(text) => {
@@ -345,16 +371,65 @@ export default function QuickAddModal(): JSX.Element {
                 setUsedSuggestion(false);
               }}
               placeholder="0"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor="#64748B"
               keyboardType="decimal-pad"
               accessibilityLabel="Amount in BDT"
-              className="mt-1 text-3xl font-bold text-ink"
+              className="mt-1.5 text-3xl font-bold text-ink dark:text-slate-50"
             />
           </View>
 
+          {isInsufficientBalance && fromWallet ? (
+            <View className="mb-4 rounded-2xl border border-danger/35 bg-danger/10 p-3.5">
+              <Text className="text-sm font-semibold text-danger">
+                Not enough balance in {fromWallet.name}
+              </Text>
+              <Text className="mt-1 text-xs text-ink-secondary dark:text-slate-300">
+                Available: {formatBdtFromPaisa(fromWallet.balancePaisa)} — short by{' '}
+                {formatBdtFromPaisa(shortagePaisa)}.
+              </Text>
+              <View className="mt-3 flex-row flex-wrap gap-2">
+                {alternativeWallet ? (
+                  <Pressable
+                    onPress={() => {
+                      setSelectedWalletId(alternativeWallet.id);
+                      setError(null);
+                    }}
+                    accessibilityRole="button"
+                    className="rounded-lg bg-brand px-3 py-2"
+                  >
+                    <Text className="text-xs font-semibold text-white">
+                      Use {alternativeWallet.name} ({formatBdtFromPaisa(alternativeWallet.balancePaisa)})
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => {
+                    router.replace('/(settings)/hawlats');
+                  }}
+                  accessibilityRole="button"
+                  className="rounded-lg border border-brand bg-surface px-3 py-2 dark:bg-slate-900"
+                >
+                  <Text className="text-xs font-semibold text-brand">Record Hawlat (Dhar)</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setMode('income');
+                    setError(null);
+                  }}
+                  accessibilityRole="button"
+                  className="rounded-lg border border-surface-border bg-surface px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <Text className="text-xs font-semibold text-ink dark:text-slate-200">
+                    Add Receive first
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {mode === 'expense' && suggestions.length > 0 ? (
             <View className="mb-4">
-              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+              <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                 Quick repeat
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -364,10 +439,12 @@ export default function QuickAddModal(): JSX.Element {
                       key={`${item.description}-${item.amountPaisa}`}
                       onPress={() => applySuggestion(item)}
                       accessibilityRole="button"
-                      className="rounded-lg border border-surface-border bg-surface px-3 py-2"
+                      className="rounded-xl border border-surface-border bg-surface px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900"
                     >
-                      <Text className="text-xs font-semibold text-ink">{item.description}</Text>
-                      <Text className="text-xs text-brand">
+                      <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                        {item.description}
+                      </Text>
+                      <Text className="text-xs font-semibold text-brand">
                         {formatBdtFromPaisa(item.amountPaisa)}
                       </Text>
                     </Pressable>
@@ -378,26 +455,31 @@ export default function QuickAddModal(): JSX.Element {
           ) : null}
 
           <View className="mb-4">
-            <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+            <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
               {mode === 'transfer' ? 'From wallet' : mode === 'income' ? 'To wallet' : 'Wallet'}
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View className="flex-row gap-2">
+              <View className="flex-row gap-2.5">
                 {wallets.map((w) => (
                   <Pressable
                     key={w.id}
                     onPress={() => setSelectedWalletId(w.id)}
                     accessibilityRole="button"
-                    className={`rounded-lg border px-3.5 py-2 ${
+                    className={`flex-row items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
                       selectedWalletId === w.id
-                        ? 'border-brand bg-brand-tint'
-                        : 'border-surface-border bg-surface'
+                        ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                        : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                     }`}
                   >
-                    <Text className="text-sm font-semibold text-ink">{w.name}</Text>
-                    <Text className="text-xs text-ink-muted">
-                      {formatBdtFromPaisa(w.balancePaisa)}
-                    </Text>
+                    <WalletIcon type={w.type} size={26} />
+                    <View>
+                      <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                        {w.name}
+                      </Text>
+                      <Text className="text-xs text-ink-muted dark:text-slate-400">
+                        {formatBdtFromPaisa(w.balancePaisa)}
+                      </Text>
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -407,11 +489,11 @@ export default function QuickAddModal(): JSX.Element {
           {mode === 'transfer' ? (
             <>
               <View className="mb-4">
-                <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+                <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                   To wallet
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View className="flex-row gap-2">
+                  <View className="flex-row gap-2.5">
                     {wallets
                       .filter((w) => w.id !== selectedWalletId)
                       .map((w) => (
@@ -419,13 +501,16 @@ export default function QuickAddModal(): JSX.Element {
                           key={w.id}
                           onPress={() => setToWalletId(w.id)}
                           accessibilityRole="button"
-                          className={`rounded-lg border px-3.5 py-2 ${
+                          className={`flex-row items-center gap-2 rounded-xl border px-3.5 py-2.5 ${
                             toWalletId === w.id
-                              ? 'border-brand bg-brand-tint'
-                              : 'border-surface-border bg-surface'
+                              ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                              : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                           }`}
                         >
-                          <Text className="text-sm font-semibold text-ink">{w.name}</Text>
+                          <WalletIcon type={w.type} size={22} />
+                          <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                            {w.name}
+                          </Text>
                         </Pressable>
                       ))}
                   </View>
@@ -434,7 +519,7 @@ export default function QuickAddModal(): JSX.Element {
 
               {providerRules.length > 0 ? (
                 <View className="mb-4">
-                  <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+                  <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                     Cash-out / ATM charge mode
                   </Text>
                   <View className="flex-row flex-wrap gap-2">
@@ -443,30 +528,34 @@ export default function QuickAddModal(): JSX.Element {
                         key={rule.id}
                         onPress={() => setSelectedChargeMode(rule.mode)}
                         accessibilityRole="button"
-                        className={`rounded-lg border px-3 py-2 ${
+                        className={`rounded-xl border px-3.5 py-2 ${
                           selectedChargeMode === rule.mode
-                            ? 'border-brand bg-brand-tint'
-                            : 'border-surface-border bg-surface'
+                            ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                            : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                         }`}
                       >
-                        <Text className="text-xs font-semibold text-ink">{rule.label}</Text>
+                        <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                          {rule.label}
+                        </Text>
                       </Pressable>
                     ))}
                     <Pressable
                       onPress={() => setSelectedChargeMode('NONE')}
                       accessibilityRole="button"
-                      className={`rounded-lg border px-3 py-2 ${
+                      className={`rounded-xl border px-3.5 py-2 ${
                         selectedChargeMode === 'NONE'
-                          ? 'border-brand bg-brand-tint'
-                          : 'border-surface-border bg-surface'
+                          ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                          : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                       }`}
                     >
-                      <Text className="text-xs font-semibold text-ink">No Charge</Text>
+                      <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                        No Charge
+                      </Text>
                     </Pressable>
                   </View>
 
                   {activeProvider === 'BKASH' && selectedChargeMode === 'PRIYO_AGENT' && usage ? (
-                    <Text className="mt-2 text-xs text-ink-secondary">
+                    <Text className="mt-2 text-xs text-ink-secondary dark:text-slate-400">
                       Priyo monthly quota used: {formatBdtFromPaisa(usage.bkashPriyoUsedPaisa)} /{' '}
                       {formatBdtFromPaisa(usage.bkashPriyoQuotaPaisa)}
                     </Text>
@@ -475,7 +564,7 @@ export default function QuickAddModal(): JSX.Element {
                   {activeProvider === 'BANK_ATM' &&
                   selectedChargeMode === 'OTHER_BANK_ATM' &&
                   usage ? (
-                    <Text className="mt-2 text-xs text-ink-secondary">
+                    <Text className="mt-2 text-xs text-ink-secondary dark:text-slate-400">
                       Other-bank ATM withdrawals this month: {usage.npsbOtherAtmUsedCount} /{' '}
                       {usage.npsbOtherAtmTier1Limit} at 15 BDT
                     </Text>
@@ -484,9 +573,9 @@ export default function QuickAddModal(): JSX.Element {
               ) : null}
 
               {chargePreview ? (
-                <View className="mb-4 rounded-xl border border-surface-border bg-surface p-4">
+                <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
                   <View className="flex-row items-center justify-between">
-                    <Text className="text-xs font-semibold uppercase text-ink-muted">
+                    <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
                       Auto-charge preview
                     </Text>
                     <Pressable
@@ -504,20 +593,21 @@ export default function QuickAddModal(): JSX.Element {
                       value={customChargeText}
                       onChangeText={(t) => setCustomChargeText(t.replace(/[^0-9.]/g, ''))}
                       placeholder="Actual charge in BDT"
+                      placeholderTextColor="#64748B"
                       keyboardType="decimal-pad"
-                      className="mt-2 h-10 rounded-lg border border-surface-border px-3 text-sm text-ink"
+                      className="mt-2 h-11 rounded-xl border border-surface-border bg-surface-muted px-3 text-sm text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                   ) : null}
 
                   <View className="mt-2 gap-1">
-                    <Text className="text-sm text-ink">
+                    <Text className="text-sm text-ink dark:text-slate-100">
                       Auto expense: {formatBdtFromPaisa(chargePreview.chargePaisa)}
                     </Text>
-                    <Text className="text-sm font-semibold text-ink">
+                    <Text className="text-sm font-semibold text-ink dark:text-slate-50">
                       Total deducted from {fromWallet?.name}:{' '}
                       {formatBdtFromPaisa(chargePreview.totalDeductedPaisa)}
                     </Text>
-                    <Text className="text-xs text-ink-muted">
+                    <Text className="text-xs text-ink-muted dark:text-slate-400">
                       Description: {chargePreview.autoDescription}
                     </Text>
                   </View>
@@ -534,20 +624,24 @@ export default function QuickAddModal(): JSX.Element {
 
           {mode === 'expense' ? (
             <View className="mb-4">
-              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">Category</Text>
+              <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+                Category
+              </Text>
               <View className="flex-row flex-wrap gap-2">
                 {categories.map((cat) => (
                   <Pressable
                     key={cat.id}
                     onPress={() => setSelectedCategoryId(cat.id)}
                     accessibilityRole="button"
-                    className={`rounded-lg border px-3 py-2 ${
+                    className={`rounded-xl border px-3.5 py-2 ${
                       selectedCategoryId === cat.id
-                        ? 'border-brand bg-brand-tint'
-                        : 'border-surface-border bg-surface'
+                        ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                        : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                     }`}
                   >
-                    <Text className="text-xs font-semibold text-ink">{cat.name}</Text>
+                    <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                      {cat.name}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -556,20 +650,24 @@ export default function QuickAddModal(): JSX.Element {
 
           {mode === 'income' ? (
             <View className="mb-4">
-              <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">Source</Text>
+              <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+                Source
+              </Text>
               <View className="flex-row flex-wrap gap-2">
                 {sources.map((src) => (
                   <Pressable
                     key={src.id}
                     onPress={() => setSelectedSourceId(src.id)}
                     accessibilityRole="button"
-                    className={`rounded-lg border px-3 py-2 ${
+                    className={`rounded-xl border px-3.5 py-2 ${
                       selectedSourceId === src.id
-                        ? 'border-brand bg-brand-tint'
-                        : 'border-surface-border bg-surface'
+                        ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                        : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                     }`}
                   >
-                    <Text className="text-xs font-semibold text-ink">{src.name}</Text>
+                    <Text className="text-sm font-semibold text-ink dark:text-slate-100">
+                      {src.name}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -577,24 +675,24 @@ export default function QuickAddModal(): JSX.Element {
           ) : null}
 
           <View className="mb-6">
-            <Text className="mb-2 text-xs font-semibold uppercase text-ink-muted">
+            <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
               Description / short note
             </Text>
 
             {mode === 'expense' && activeCategory && activeCategory.presetDescriptions.length > 0 ? (
-              <View className="mb-2 flex-row flex-wrap gap-2">
+              <View className="mb-2.5 flex-row flex-wrap gap-2">
                 {activeCategory.presetDescriptions.map((preset) => (
                   <Pressable
                     key={preset}
                     onPress={() => setDescription(preset)}
                     accessibilityRole="button"
-                    className={`rounded-full border px-3 py-1.5 ${
+                    className={`rounded-full border px-3.5 py-1.5 ${
                       description === preset
-                        ? 'border-brand bg-brand-tint'
-                        : 'border-surface-border bg-surface'
+                        ? 'border-brand bg-brand-tint dark:bg-emerald-950'
+                        : 'border-surface-border bg-surface dark:border-slate-800 dark:bg-slate-900'
                     }`}
                   >
-                    <Text className="text-xs text-ink">{preset}</Text>
+                    <Text className="text-sm text-ink dark:text-slate-100">{preset}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -610,8 +708,8 @@ export default function QuickAddModal(): JSX.Element {
                     ? 'e.g. Monthly allowance from Baba'
                     : 'Choose a chip above or type note'
               }
-              placeholderTextColor="#94A3B8"
-              className="h-12 rounded-lg border border-surface-border bg-surface px-3.5 text-sm text-ink"
+              placeholderTextColor="#64748B"
+              className="h-12 rounded-xl border border-surface-border bg-surface px-4 text-base text-ink dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
             />
           </View>
 
@@ -625,6 +723,7 @@ export default function QuickAddModal(): JSX.Element {
                     : 'Confirm transfer'
               }
               isLoading={isBusy}
+              disabled={isInsufficientBalance}
               onPress={() => void handleSubmit()}
             />
           </View>

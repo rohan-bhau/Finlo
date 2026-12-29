@@ -13,6 +13,7 @@ import type {
   MonthDetailDto,
   ProfileDto,
   SessionInfoDto,
+  SetPasswordInput,
   UpdateCategoryInput,
   UpdateChargeRuleInput,
   UpdateProfileInput,
@@ -111,6 +112,29 @@ export const phase3Api = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Session'],
     }),
+    setPassword: builder.mutation<ApiSuccessResponse<{ set: true }>, SetPasswordInput>({
+      query: (body) => ({
+        url: '/profile/set-password',
+        method: 'POST',
+        body,
+      }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(
+            phase3Api.util.updateQueryData('getProfile', undefined, (draft) => {
+              draft.data.profile.hasPassword = true;
+              if (!draft.data.profile.providers.includes('credential')) {
+                draft.data.profile.providers.push('credential');
+              }
+            })
+          );
+        } catch {
+          // Handled by caller
+        }
+      },
+      invalidatesTags: ['Session'],
+    }),
     getSessions: builder.query<ApiSuccessResponse<{ sessions: SessionInfoDto[] }>, void>({
       query: () => '/profile/sessions',
       providesTags: ['Session'],
@@ -191,6 +215,10 @@ export const phase3Api = baseApi.injectEndpoints({
       async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
         const patchWallets = dispatch(
           ledgerApi.util.updateQueryData('getWallets', undefined, (draft) => {
+            if (body.isArchived === true) {
+              draft.data.wallets = draft.data.wallets.filter((item) => item.id !== id);
+              return;
+            }
             const w = draft.data.wallets.find((item) => item.id === id);
             if (w) {
               if (body.name !== undefined) w.name = body.name;
@@ -198,10 +226,23 @@ export const phase3Api = baseApi.injectEndpoints({
             }
           })
         );
+        const patchDashboard = dispatch(
+          ledgerApi.util.updateQueryData('getDashboard', undefined, (draft) => {
+            if (body.isArchived === true) {
+              draft.data.wallets = draft.data.wallets.filter((item) => item.id !== id);
+              return;
+            }
+            const w = draft.data.wallets.find((item) => item.id === id);
+            if (w && body.name !== undefined) {
+              w.name = body.name;
+            }
+          })
+        );
         try {
           await queryFulfilled;
         } catch {
           patchWallets.undo();
+          patchDashboard.undo();
         }
       },
       invalidatesTags: ['Wallets', 'Months'],
@@ -327,6 +368,7 @@ export const {
   useGetProfileQuery,
   useUpdateProfileMutation,
   useChangePasswordMutation,
+  useSetPasswordMutation,
   useGetSessionsQuery,
   useRevokeSessionMutation,
   useRevokeOtherSessionsMutation,

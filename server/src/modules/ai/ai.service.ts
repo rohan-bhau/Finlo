@@ -27,6 +27,7 @@ import {
   updateTransaction,
 } from '../transactions/transactions.service.js';
 import { listWallets } from '../wallets/wallets.service.js';
+import { createHawlat, listHawlats, settleHawlat } from '../hawlats/hawlats.service.js';
 import { callFreeLlmRouter, type LlmMessage } from './llm.router.js';
 
 const DRAFT_TTL_MS = 5 * 60 * 1000;
@@ -55,13 +56,16 @@ function buildSystemPrompt(contextJson: string): string {
     '2. Never invent IDs. If the user asks to edit or delete a transaction and multiple similar entries exist, do NOT propose an action; list the matching dates/amounts and ask which one they mean.',
     '3. You cannot mutate data directly. Any expense, income, transfer/cash-out, edit, or delete must be placed inside "proposedActions" so the user can review and confirm it.',
     '4. Always convert BDT amounts into integer paisa (e.g., 500 BDT = 50000).',
-    '5. Respond ONLY with a valid JSON object matching: {"reply": string, "proposedActions": [...]}.',
+    '5. BALANCE GUARD: Never allow a wallet to go negative. Before proposing CREATE_EXPENSE, CREATE_TRANSFER, or CREATE_HAWLAT (LENT), check the wallet balance in USER_CONTEXT (accounting for any earlier CREATE_INCOME / CREATE_HAWLAT BORROWED / CREATE_TRANSFER in the same proposedActions). If balance is insufficient, do NOT propose the expense — tell the user how much is available, suggest another wallet with enough funds, or ask if they want to record a Hawlat (borrowed) or Receive first.',
+    '6. Respond ONLY with a valid JSON object matching: {"reply": string, "proposedActions": [...]}.',
     'Allowed proposedActions shapes:',
     '- {"actionType":"CREATE_EXPENSE","amountPaisa":int,"walletId":string,"categoryId":string,"description":string}',
     '- {"actionType":"CREATE_INCOME","amountPaisa":int,"walletId":string,"incomeSourceId":string|null,"description":string}',
     '- {"actionType":"CREATE_TRANSFER","amountPaisa":int,"walletId":string,"toWalletId":string,"description":string,"chargeProvider":"BKASH"|"NAGAD"|"ROCKET"|"BANK_ATM"|null,"chargeMode":"PRIYO_AGENT"|"NORMAL_AGENT"|"PARTNER_ATM"|"APP"|"USSD_ISLAMIC"|"AGENT"|"DBBL_ATM"|"OWN_ATM"|"OTHER_BANK_ATM"|null}',
     '- {"actionType":"EDIT_TX","targetTransactionId":string,"amountPaisa"?:int,"description"?:string}',
     '- {"actionType":"DELETE_TX","targetTransactionId":string}',
+    '- {"actionType":"CREATE_HAWLAT","direction":"BORROWED"|"LENT","personName":string,"amountPaisa":int,"walletId":string,"note"?:string}',
+    '- {"actionType":"SETTLE_HAWLAT","hawlatId":string,"amountPaisa":int,"walletId":string}',
     ...(env.AI_CUSTOM_CONTEXT ? ['', `ADDITIONAL_CONTEXT: ${env.AI_CUSTOM_CONTEXT}`] : []),
     '',
     `USER_CONTEXT: ${contextJson}`,
@@ -301,6 +305,86 @@ async function createValidatedDraft(
     };
   }
 
+  if (action.actionType === 'CREATE_HAWLAT') {
+    const wallet = await prisma.wallet.findFirst({
+      where: { id: action.walletId, userId, isArchived: false },
+    });
+    if (!wallet) return null;
+
+    const isBorrowed = action.direction === 'BORROWED';
+    const summary: StoredDraftSummary = {
+      title: isBorrowed ? 'Record Hawlat (Borrowed)' : 'Record Hawlat (Lent)',
+      summaryLines: [
+        `Person: ${action.personName}`,
+        `Amount: ${isBorrowed ? '+' : '-'}${formatBdtFromPaisa(action.amountPaisa)}`,
+        `Wallet: ${wallet.name}`,
+        ...(action.note ? [`Note: ${action.note}`] : []),
+      ],
+      diffRows: [],
+      warningMessage: isBorrowed
+        ? 'Adds to wallet balance without counting as personal income.'
+        : 'Deducts from wallet and tracks as owed to you.',
+    };
+
+    const draft = await prisma.aiActionDraft.create({
+      data: {
+        userId,
+        actionType: 'CREATE_HAWLAT',
+        payloadJson: action,
+        diffSummaryJson: summary as unknown as object,
+        status: 'PENDING',
+        expiresAt,
+      },
+    });
+
+    return {
+      id: draft.id,
+      actionType: draft.actionType,
+      status: draft.status,
+      expiresAt: draft.expiresAt.toISOString(),
+      ...summary,
+    };
+  }
+
+  if (action.actionType === 'SETTLE_HAWLAT') {
+    const [hawlat, wallet] = await Promise.all([
+      prisma.hawlat.findFirst({ where: { id: action.hawlatId, userId } }),
+      prisma.wallet.findFirst({ where: { id: action.walletId, userId, isArchived: false } }),
+    ]);
+    if (!hawlat || !wallet || hawlat.status === 'SETTLED') return null;
+
+    const isRepaying = hawlat.direction === 'BORROWED';
+    const summary: StoredDraftSummary = {
+      title: isRepaying ? 'Repay Hawlat' : 'Receive Hawlat Back',
+      summaryLines: [
+        `Person: ${hawlat.personName}`,
+        `Amount: ${formatBdtFromPaisa(action.amountPaisa)}`,
+        `Wallet: ${wallet.name}`,
+      ],
+      diffRows: [],
+      warningMessage: null,
+    };
+
+    const draft = await prisma.aiActionDraft.create({
+      data: {
+        userId,
+        actionType: 'SETTLE_HAWLAT',
+        payloadJson: action,
+        diffSummaryJson: summary as unknown as object,
+        status: 'PENDING',
+        expiresAt,
+      },
+    });
+
+    return {
+      id: draft.id,
+      actionType: draft.actionType,
+      status: draft.status,
+      expiresAt: draft.expiresAt.toISOString(),
+      ...summary,
+    };
+  }
+
   return null;
 }
 
@@ -428,13 +512,14 @@ export async function processAiChat(
   userId: string,
   input: AiChatRequest
 ): Promise<AiChatResponseDto> {
-  const [dashboard, wallets, categories, sources, recent, usage] = await Promise.all([
+  const [dashboard, wallets, categories, sources, recent, usage, hawlatSummary] = await Promise.all([
     getCurrentDashboard(userId),
     listWallets(userId, false),
     listCategories(userId, false),
     listIncomeSources(userId),
     listTransactions(userId, { limit: 12 }),
     getMonthlyChargeUsage(userId),
+    listHawlats(userId),
   ]);
 
   const contextPayload = {
@@ -446,6 +531,20 @@ export async function processAiChat(
     remainingDaysInMonth: dashboard.remainingDaysInMonth,
     bkashPriyoUsedPaisa: usage.bkashPriyoUsedPaisa,
     bkashPriyoQuotaPaisa: usage.bkashPriyoQuotaPaisa,
+    hawlats: {
+      totalOwedByMePaisa: hawlatSummary.totalOwedByMePaisa,
+      totalOwedToMePaisa: hawlatSummary.totalOwedToMePaisa,
+      openItems: hawlatSummary.items
+        .filter((h) => h.status !== 'SETTLED')
+        .slice(0, 15)
+        .map((h) => ({
+          id: h.id,
+          direction: h.direction,
+          personName: h.personName,
+          remainingPaisa: h.remainingPaisa,
+          walletName: h.walletName,
+        })),
+    },
     wallets: wallets.map((w) => ({
       id: w.id,
       name: w.name,
@@ -543,12 +642,74 @@ export async function processAiChat(
     }
   }
 
+  const simulatedBalances = new Map<string, number>(
+    wallets.map((w) => [w.id, w.balancePaisa])
+  );
+  const walletNameMap = new Map<string, string>(wallets.map((w) => [w.id, w.name]));
+  const blockedNotes: string[] = [];
   const drafts: AiActionDraftDto[] = [];
+
   for (const proposed of validActions) {
+    if (proposed.actionType === 'CREATE_INCOME') {
+      simulatedBalances.set(
+        proposed.walletId,
+        (simulatedBalances.get(proposed.walletId) ?? 0) + proposed.amountPaisa
+      );
+    } else if (proposed.actionType === 'CREATE_HAWLAT') {
+      const bal = simulatedBalances.get(proposed.walletId) ?? 0;
+      if (proposed.direction === 'LENT' && bal < proposed.amountPaisa) {
+        const wName = walletNameMap.get(proposed.walletId) ?? 'wallet';
+        blockedNotes.push(
+          `${wName}-e ${formatBdtFromPaisa(bal)} ache, tai ${formatBdtFromPaisa(proposed.amountPaisa)} dhar dite parba na.`
+        );
+        continue;
+      }
+      simulatedBalances.set(
+        proposed.walletId,
+        bal + (proposed.direction === 'BORROWED' ? proposed.amountPaisa : -proposed.amountPaisa)
+      );
+    } else if (proposed.actionType === 'CREATE_EXPENSE') {
+      const bal = simulatedBalances.get(proposed.walletId) ?? 0;
+      if (bal < proposed.amountPaisa) {
+        const wName = walletNameMap.get(proposed.walletId) ?? 'wallet';
+        const altWallet = wallets.find(
+          (w) => w.id !== proposed.walletId && (simulatedBalances.get(w.id) ?? 0) >= proposed.amountPaisa
+        );
+        const hint = altWallet
+          ? `Chaile ${altWallet.name} (${formatBdtFromPaisa(simulatedBalances.get(altWallet.id) ?? 0)}) use korte paro, othoba age Hawlat/Receive add koro.`
+          : `Age oi wallet-e taka Receive ba Hawlat (dhar) add kore tarpor expense koro.`;
+        blockedNotes.push(
+          `${wName}-e matro ${formatBdtFromPaisa(bal)} ache, tai ${formatBdtFromPaisa(proposed.amountPaisa)} expense add kora jabe na. ${hint}`
+        );
+        continue;
+      }
+      simulatedBalances.set(proposed.walletId, bal - proposed.amountPaisa);
+    } else if (proposed.actionType === 'CREATE_TRANSFER') {
+      const bal = simulatedBalances.get(proposed.walletId) ?? 0;
+      if (bal < proposed.amountPaisa) {
+        const wName = walletNameMap.get(proposed.walletId) ?? 'wallet';
+        blockedNotes.push(
+          `${wName}-e ${formatBdtFromPaisa(bal)} ache, tai ${formatBdtFromPaisa(proposed.amountPaisa)} transfer kora jabe na.`
+        );
+        continue;
+      }
+      simulatedBalances.set(proposed.walletId, bal - proposed.amountPaisa);
+      simulatedBalances.set(
+        proposed.toWalletId,
+        (simulatedBalances.get(proposed.toWalletId) ?? 0) + proposed.amountPaisa
+      );
+    }
+
     const created = await createValidatedDraft(userId, proposed);
     if (created) {
       drafts.push(created);
     }
+  }
+
+  if (blockedNotes.length > 0 && drafts.length === 0) {
+    replyText = blockedNotes.join('\n');
+  } else if (blockedNotes.length > 0) {
+    replyText = `${replyText}\n\n${blockedNotes.join('\n')}`;
   }
 
   return {
@@ -628,6 +789,19 @@ export async function confirmAiDraft(
     });
   } else if (action.actionType === 'DELETE_TX') {
     result = await deleteTransaction(userId, action.targetTransactionId);
+  } else if (action.actionType === 'CREATE_HAWLAT') {
+    result = await createHawlat(userId, {
+      direction: action.direction,
+      personName: action.personName,
+      amountPaisa: action.amountPaisa,
+      walletId: action.walletId,
+      note: action.note ?? '',
+    });
+  } else if (action.actionType === 'SETTLE_HAWLAT') {
+    result = await settleHawlat(userId, action.hawlatId, {
+      amountPaisa: action.amountPaisa,
+      walletId: action.walletId,
+    });
   }
 
   await prisma.aiActionDraft.update({

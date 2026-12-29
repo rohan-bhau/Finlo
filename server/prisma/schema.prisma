@@ -71,6 +71,19 @@ enum DraftActionType {
   CREATE_TRANSFER
   EDIT_TX
   DELETE_TX
+  CREATE_HAWLAT
+  SETTLE_HAWLAT
+}
+
+enum HawlatDirection {
+  BORROWED
+  LENT
+}
+
+enum HawlatStatus {
+  OPEN
+  PARTIAL
+  SETTLED
 }
 
 enum DraftStatus {
@@ -103,6 +116,7 @@ model User {
   monthlyBudgets     MonthlyBudget[]
   aiActionDrafts     AiActionDraft[]
   idempotencyRecords IdempotencyRecord[]
+  hawlats            Hawlat[]
 
   @@map("users")
 }
@@ -187,6 +201,7 @@ model Wallet {
 
   primaryTransactions  Transaction[] @relation("PrimaryWallet")
   incomingTransactions Transaction[] @relation("DestinationWallet")
+  hawlats              Hawlat[]      @relation("HawlatWallet")
 
   @@index([userId, isArchived, sortOrder])
   @@map("wallets")
@@ -349,4 +364,26 @@ model IdempotencyRecord {
   @@unique([userId, key])
   @@index([expiresAt])
   @@map("idempotency_records")
+}
+
+model Hawlat {
+  id           String          @id @default(cuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  direction    HawlatDirection
+  personName   String
+  amountPaisa  BigInt
+  settledPaisa BigInt          @default(0)
+  walletId     String
+  wallet       Wallet          @relation("HawlatWallet", fields: [walletId], references: [id], onDelete: Restrict)
+  note         String          @default("")
+  status       HawlatStatus    @default(OPEN)
+  dueDate      DateTime?
+  occurredAt   DateTime        @default(now())
+  settledAt    DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([userId, status, direction])
+  @@map("hawlats")
 }

@@ -104,9 +104,14 @@ export async function completeWalletOnboarding(
     for (const entry of input.wallets) {
       await tx.wallet.update({
         where: { id: entry.walletId },
-        data: { balancePaisa: BigInt(entry.balancePaisa) },
+        data: { balancePaisa: BigInt(entry.balancePaisa), isArchived: false },
       });
     }
+
+    await tx.wallet.updateMany({
+      where: { userId, id: { notIn: walletIds } },
+      data: { isArchived: true },
+    });
 
     await tx.user.update({
       where: { id: userId },

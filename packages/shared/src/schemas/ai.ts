@@ -68,6 +68,24 @@ export const aiProposedActionSchema = z.discriminatedUnion('actionType', [
       targetTransactionId: z.string().min(1),
     })
     .strict(),
+  z
+    .object({
+      actionType: z.literal('CREATE_HAWLAT'),
+      direction: z.enum(['BORROWED', 'LENT']),
+      personName: z.string().trim().min(1).max(80),
+      amountPaisa: positivePaisaSchema,
+      walletId: z.string().min(1),
+      note: z.string().trim().max(160).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      actionType: z.literal('SETTLE_HAWLAT'),
+      hawlatId: z.string().min(1),
+      amountPaisa: positivePaisaSchema,
+      walletId: z.string().min(1),
+    })
+    .strict(),
 ]);
 
 export const aiStructuredModelOutputSchema = z
@@ -90,7 +108,14 @@ export interface AiDiffRow {
 
 export interface AiActionDraftDto {
   id: string;
-  actionType: 'CREATE_EXPENSE' | 'CREATE_INCOME' | 'CREATE_TRANSFER' | 'EDIT_TX' | 'DELETE_TX';
+  actionType:
+    | 'CREATE_EXPENSE'
+    | 'CREATE_INCOME'
+    | 'CREATE_TRANSFER'
+    | 'EDIT_TX'
+    | 'DELETE_TX'
+    | 'CREATE_HAWLAT'
+    | 'SETTLE_HAWLAT';
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
   expiresAt: string;
   title: string;

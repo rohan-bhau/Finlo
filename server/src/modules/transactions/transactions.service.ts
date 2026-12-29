@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import {
   ERROR_CODES,
   calculateCashoutCharge,
+  formatBdtFromPaisa,
   type CreateExpenseInput,
   type CreateIncomeInput,
   type CreateTransferInput,
@@ -57,6 +58,20 @@ function toTransactionDto(tx: TxWithRelations): TransactionDto {
 
 function addDelta(map: Map<string, bigint>, walletId: string, delta: bigint): void {
   map.set(walletId, (map.get(walletId) ?? 0n) + delta);
+}
+
+function assertSufficientBalance(
+  walletName: string,
+  availablePaisa: bigint,
+  requiredPaisa: bigint
+): void {
+  if (availablePaisa < requiredPaisa) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INSUFFICIENT_BALANCE,
+      `Insufficient balance in ${walletName}. Available: ${formatBdtFromPaisa(Number(availablePaisa))}, needed: ${formatBdtFromPaisa(Number(requiredPaisa))}.`
+    );
+  }
 }
 
 async function applyWalletDeltas(
@@ -157,6 +172,8 @@ export async function createExpenseTransaction(
     if (!category) {
       throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Category not found');
     }
+
+    assertSufficientBalance(wallet.name, wallet.balancePaisa, amount);
 
     const ledger = await resolveWritableLedgerForDate(tx, userId, timezone, occurredAt);
 
@@ -279,6 +296,9 @@ export async function createTransferTransaction(
       computedChargePaisa = input.overrideChargePaisa;
       chargeDescription = `Transfer charge (${fromWallet.name} to ${toWallet.name})`;
     }
+
+    const totalRequired = amount + BigInt(computedChargePaisa);
+    assertSufficientBalance(fromWallet.name, fromWallet.balancePaisa, totalRequired);
 
     const transferDescription =
       input.description && input.description.length > 0
@@ -421,6 +441,15 @@ export async function updateTransaction(
     const totalWalletDeltas = new Map<string, bigint>();
     for (const [id, d] of oldLedgerDeltas.entries()) addDelta(totalWalletDeltas, id, d);
     for (const [id, d] of newLedgerDeltas.entries()) addDelta(totalWalletDeltas, id, d);
+
+    for (const [walletId, delta] of totalWalletDeltas.entries()) {
+      if (delta < 0n) {
+        const w = await tx.wallet.findUnique({ where: { id: walletId } });
+        if (w) {
+          assertSufficientBalance(w.name, w.balancePaisa, -delta);
+        }
+      }
+    }
 
     const record = await tx.transaction.update({
       where: { id: existing.id },
