@@ -144,8 +144,9 @@ export async function syncMonthStatuses(
     return existingCurrent;
   }
 
-  return tx.monthLedger.create({
-    data: {
+  return tx.monthLedger.upsert({
+    where: { userId_yearMonth: { userId, yearMonth: currentYearMonth } },
+    create: {
       userId,
       yearMonth: currentYearMonth,
       timezone: userTimezone,
@@ -154,6 +155,7 @@ export async function syncMonthStatuses(
       openingWalletSnapshots: snapshots,
       graceEndsAt: computeGraceEndsAt(currentYearMonth, userTimezone),
     },
+    update: {},
   });
 }
 
@@ -192,8 +194,9 @@ export async function resolveWritableLedgerForDate(
       );
     }
     const { totalPaisa, snapshots } = await snapshotWalletBalances(tx, userId);
-    return tx.monthLedger.create({
-      data: {
+    return tx.monthLedger.upsert({
+      where: { userId_yearMonth: { userId, yearMonth: targetYearMonth } },
+      create: {
         userId,
         yearMonth: targetYearMonth,
         timezone: userTimezone,
@@ -202,6 +205,7 @@ export async function resolveWritableLedgerForDate(
         openingWalletSnapshots: snapshots,
         graceEndsAt: computeGraceEndsAt(targetYearMonth, userTimezone),
       },
+      update: {},
     });
   }
 

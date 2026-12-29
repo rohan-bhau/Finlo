@@ -21,12 +21,35 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
+function isRetryableGetError(error: FetchBaseQueryError): boolean {
+  if (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR') {
+    return true;
+  }
+  return typeof error.status === 'number' && error.status >= 500 && error.status <= 504;
+}
+
+function isGetRequest(args: string | FetchArgs): boolean {
+  if (typeof args === 'string') return true;
+  return !args.method || args.method.toUpperCase() === 'GET';
+}
+
 const baseQueryWithAuthGuard: BaseQueryFn<
   string | FetchArgs,
   unknown,
   FetchBaseQueryError
 > = async (args, api, extraOptions) => {
-  const result = await rawBaseQuery(args, api, extraOptions);
+  let result = await rawBaseQuery(args, api, extraOptions);
+
+  // Auto-retry transient network / 5xx blips for safe GET requests
+  if (result.error && isGetRequest(args) && isRetryableGetError(result.error)) {
+    for (const delayMs of [600, 1500]) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      result = await rawBaseQuery(args, api, extraOptions);
+      if (!result.error || !isRetryableGetError(result.error)) {
+        break;
+      }
+    }
+  }
 
   if (result.error && result.error.status === 401) {
     await clearStoredToken();

@@ -143,10 +143,10 @@ export default function HomeDashboardScreen(): JSX.Element {
             </View>
             <View className="h-24 rounded-2xl bg-surface-border dark:bg-slate-800" />
           </View>
-        ) : isError || !summary ? (
+        ) : !summary ? (
           <View className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
             <Text className="text-base font-semibold text-ink dark:text-slate-100">
-              Unable to load your monthly dashboard.
+              {isError ? 'Unable to load your monthly dashboard.' : 'Loading your dashboard...'}
             </Text>
             <View className="mt-3">
               <PrimaryButton label="Retry" variant="outline" onPress={() => void refetch()} />

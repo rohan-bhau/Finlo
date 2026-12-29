@@ -5,11 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Clock, Lock } from 'lucide-react-native';
 import { formatBdtFromPaisa } from '@finlo/shared';
 import { AppHeader } from '../../src/components/AppHeader';
+import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { useGetMonthCardsQuery } from '../../src/store/phase3Api';
 
 export default function MonthsArchiveScreen(): JSX.Element {
   const router = useRouter();
-  const { data, isLoading, refetch } = useGetMonthCardsQuery();
+  const { data, isLoading, isError, refetch } = useGetMonthCardsQuery();
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const months = data?.data.months ?? [];
 
@@ -43,6 +44,15 @@ export default function MonthsArchiveScreen(): JSX.Element {
             {[1, 2, 3].map((i) => (
               <View key={i} className="h-36 rounded-2xl bg-surface-border dark:bg-slate-800" />
             ))}
+          </View>
+        ) : isError && !data ? (
+          <View className="rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Text className="text-base font-semibold text-ink dark:text-slate-100">
+              Unable to load monthly summaries right now.
+            </Text>
+            <View className="mt-3">
+              <PrimaryButton label="Retry" variant="outline" onPress={() => void refetch()} />
+            </View>
           </View>
         ) : months.length === 0 ? (
           <View className="rounded-2xl border border-surface-border bg-surface p-5 dark:border-slate-800 dark:bg-slate-900">
