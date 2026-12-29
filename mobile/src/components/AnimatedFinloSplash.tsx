@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -18,7 +19,7 @@ export function AnimatedFinloSplash({
   const onCompleteRef = useRef(onAnimationComplete);
   onCompleteRef.current = onAnimationComplete;
 
-  const badgeScale = useSharedValue(0.88);
+  const badgeScale = useSharedValue(0.76);
   const badgeOpacity = useSharedValue(0);
   const stemScaleY = useSharedValue(0);
   const topBarScaleX = useSharedValue(0);
@@ -26,16 +27,16 @@ export function AnimatedFinloSplash({
 
   useEffect(() => {
     const ease = Easing.out(Easing.cubic);
-    badgeOpacity.value = withTiming(1, { duration: 160, easing: ease });
-    badgeScale.value = withTiming(1, { duration: 200, easing: ease });
+    badgeOpacity.value = withTiming(1, { duration: 180, easing: ease });
+    badgeScale.value = withSpring(1, { damping: 14, stiffness: 180, mass: 0.7 });
 
-    stemScaleY.value = withDelay(110, withTiming(1, { duration: 180, easing: ease }));
-    topBarScaleX.value = withDelay(240, withTiming(1, { duration: 160, easing: ease }));
-    bottomBarScaleX.value = withDelay(350, withTiming(1, { duration: 160, easing: ease }));
+    stemScaleY.value = withDelay(120, withTiming(1, { duration: 220, easing: ease }));
+    topBarScaleX.value = withDelay(280, withTiming(1, { duration: 200, easing: ease }));
+    bottomBarScaleX.value = withDelay(420, withTiming(1, { duration: 200, easing: ease }));
 
     const timer = setTimeout(() => {
       onCompleteRef.current?.();
-    }, 580);
+    }, 760);
     return () => clearTimeout(timer);
   }, [badgeOpacity, badgeScale, stemScaleY, topBarScaleX, bottomBarScaleX]);
 
@@ -65,14 +66,19 @@ export function AnimatedFinloSplash({
         style={[
           badgeStyle,
           {
-            width: 88,
-            height: 88,
-            borderRadius: 22,
+            width: 92,
+            height: 92,
+            borderRadius: 24,
             backgroundColor: '#059669',
-            padding: 20,
+            padding: 21,
             flexDirection: 'row',
             alignItems: 'stretch',
             gap: 6,
+            shadowColor: '#059669',
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.28,
+            shadowRadius: 20,
+            elevation: 10,
           },
         ]}
         accessibilityLabel="Finlo"
@@ -81,10 +87,10 @@ export function AnimatedFinloSplash({
           style={[
             stemStyle,
             {
-              width: 13,
+              width: 14,
               height: '100%',
               backgroundColor: '#FFFFFF',
-              borderRadius: 3,
+              borderRadius: 3.5,
               transformOrigin: 'bottom',
             },
           ]}
@@ -94,10 +100,10 @@ export function AnimatedFinloSplash({
             style={[
               topBarStyle,
               {
-                height: 13,
+                height: 14,
                 width: '100%',
                 backgroundColor: '#FFFFFF',
-                borderRadius: 3,
+                borderRadius: 3.5,
                 transformOrigin: 'left',
               },
             ]}
@@ -106,10 +112,10 @@ export function AnimatedFinloSplash({
             style={[
               bottomBarStyle,
               {
-                height: 13,
+                height: 14,
                 width: '78%',
                 backgroundColor: '#A7F3D0',
-                borderRadius: 3,
+                borderRadius: 3.5,
                 transformOrigin: 'left',
               },
             ]}

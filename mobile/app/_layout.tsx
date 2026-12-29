@@ -12,7 +12,6 @@ import { setAuthenticated, setUnauthenticated } from '../src/store/authSlice';
 import { consumeWebGoogleIdTokenFromHash } from '../src/lib/googleAuth';
 import { showToast } from '../src/store/toastSlice';
 import { ledgerApi } from '../src/store/ledgerApi';
-import { phase3Api } from '../src/store/phase3Api';
 import {
   loadStoredFontScale,
   loadStoredTheme,
@@ -39,6 +38,9 @@ function AuthBootstrapGate(): JSX.Element {
   const status = useSelector((state: RootState) => state.auth.status);
   const themeMode = useSelector((state: RootState) => state.ui.themeMode);
   const { setColorScheme } = useColorScheme();
+  const setColorSchemeRef = useRef(setColorScheme);
+  setColorSchemeRef.current = setColorScheme;
+
   const { width: windowWidth } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && windowWidth >= 520;
   const [fetchSession] = useLazyGetSessionQuery();
@@ -57,7 +59,6 @@ function AuthBootstrapGate(): JSX.Element {
       return;
     }
     hasBootstrappedRef.current = true;
-    let active = true;
 
     async function bootstrap(): Promise<void> {
       const [savedTheme, savedFontScale, token, cachedUser, snapshots] = await Promise.all([
@@ -68,11 +69,9 @@ function AuthBootstrapGate(): JSX.Element {
         loadLedgerSnapshots(),
       ]);
 
-      if (active) {
-        dispatch(setThemeMode(savedTheme));
-        dispatch(setFontScale(savedFontScale));
-        setColorScheme(savedTheme);
-      }
+      dispatch(setThemeMode(savedTheme));
+      dispatch(setFontScale(savedFontScale));
+      setColorSchemeRef.current(savedTheme);
 
       // Complete Web/iPhone PWA Google Sign-In redirect if returning with #id_token=...
       const webGoogleIdToken = consumeWebGoogleIdTokenFromHash();
@@ -83,24 +82,21 @@ function AuthBootstrapGate(): JSX.Element {
             saveStoredToken(authRes.data.token),
             saveStoredUser(authRes.data.user),
           ]);
-          if (active) {
-            dispatch(setAuthenticated(authRes.data.user));
-            dispatch(showToast({ variant: 'success', message: 'Signed in with Google' }));
-          }
+          dispatch(ledgerApi.util.prefetch('getDashboard', undefined, { force: true }));
+          dispatch(ledgerApi.util.prefetch('getWallets', undefined, { force: true }));
+          dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { force: true }));
+          dispatch(setAuthenticated(authRes.data.user));
+          dispatch(showToast({ variant: 'success', message: 'Signed in with Google' }));
           return;
         } catch {
-          if (active) {
-            dispatch(
-              showToast({ variant: 'error', message: 'Google sign-in failed. Please try again.' })
-            );
-          }
+          dispatch(
+            showToast({ variant: 'error', message: 'Google sign-in failed. Please try again.' })
+          );
         }
       }
 
       if (!token) {
-        if (active) {
-          dispatch(setUnauthenticated());
-        }
+        dispatch(setUnauthenticated());
         return;
       }
 
@@ -122,16 +118,14 @@ function AuthBootstrapGate(): JSX.Element {
       dispatch(ledgerApi.util.prefetch('getWallets', undefined, { force: true }));
       dispatch(ledgerApi.util.prefetch('getTransactions', { limit: 50 }, { force: true }));
 
-      if (cachedUser && active) {
+      if (cachedUser) {
         dispatch(setAuthenticated(cachedUser));
       }
 
       try {
         const response = await fetchSession().unwrap();
         await saveStoredUser(response.data.user);
-        if (active) {
-          dispatch(setAuthenticated(response.data.user));
-        }
+        dispatch(setAuthenticated(response.data.user));
       } catch (err: unknown) {
         const statusCode =
           typeof err === 'object' && err !== null && 'status' in err
@@ -141,18 +135,13 @@ function AuthBootstrapGate(): JSX.Element {
         // Only sign out on genuine 401 invalid session; keep user signed in across offline/network blips
         if (statusCode === 401 || !cachedUser) {
           await clearStoredToken();
-          if (active) {
-            dispatch(setUnauthenticated());
-          }
+          dispatch(setUnauthenticated());
         }
       }
     }
 
     void bootstrap();
-    return () => {
-      active = false;
-    };
-  }, [dispatch, fetchSession, setColorScheme]);
+  }, [dispatch, fetchSession, googleNativeLogin]);
 
   if (status === 'bootstrapping' || !isSplashDone) {
     return (
