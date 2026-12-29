@@ -143,43 +143,56 @@ function AuthBootstrapGate(): JSX.Element {
     void bootstrap();
   }, [dispatch, fetchSession, googleNativeLogin]);
 
-  if (status === 'bootstrapping' || !isSplashDone) {
-    return (
-      <>
-        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-        <AnimatedFinloSplash onAnimationComplete={handleSplashComplete} />
-      </>
-    );
-  }
+  const showSplashOverlay = status === 'bootstrapping' || !isSplashDone;
+  const surfaceBg = themeMode === 'dark' ? '#020617' : '#F8FAFC';
 
   return (
     <View
-      className={
-        isWideWeb
-          ? 'flex-1 items-center bg-surface-muted dark:bg-slate-950'
-          : 'flex-1 bg-surface-muted dark:bg-slate-950'
-      }
+      style={{ flex: 1, backgroundColor: surfaceBg }}
+      className={isWideWeb ? 'flex-1 items-center' : 'flex-1'}
     >
       <View
-        style={isWideWeb ? { width: '100%', maxWidth: 460, flex: 1 } : { flex: 1, width: '100%' }}
+        style={
+          isWideWeb
+            ? { width: '100%', maxWidth: 460, flex: 1, backgroundColor: surfaceBg }
+            : { flex: 1, width: '100%', backgroundColor: surfaceBg }
+        }
         className={
           isWideWeb
-            ? 'overflow-hidden border-x border-surface-border bg-surface-muted dark:border-slate-800 dark:bg-slate-950'
+            ? 'overflow-hidden border-x border-surface-border dark:border-slate-800'
             : 'flex-1'
         }
       >
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'fade',
-          }}
-        />
+        {status !== 'bootstrapping' ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: 'fade',
+              contentStyle: { backgroundColor: surfaceBg },
+            }}
+          />
+        ) : null}
         {status === 'authenticated' ? (
           <>
             <RightSidebarDrawer />
             <NotificationsSheet />
           </>
+        ) : null}
+        {showSplashOverlay ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 9000,
+              backgroundColor: surfaceBg,
+            }}
+          >
+            <AnimatedFinloSplash onAnimationComplete={handleSplashComplete} />
+          </View>
         ) : null}
         <ToastHost />
       </View>
