@@ -3,6 +3,12 @@
     "name": "Finlo",
     "slug": "finlo",
     "version": "0.1.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/84ca03aa-9116-4cd3-b82e-a6bcfb63b694"
+    },
     "orientation": "portrait",
     "scheme": "finlo",
     "userInterfaceStyle": "automatic",
