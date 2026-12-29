@@ -19,7 +19,6 @@ import {
   type ChargeMode,
   type ChargeProvider,
   type ChargeRuleDto,
-  type HawlatDirection,
   type RepeatSuggestionDto,
   type WalletType,
 } from '@finlo/shared';
@@ -29,7 +28,6 @@ import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { extractApiErrorMessage } from '../../src/lib/errorMessage';
 import type { AppDispatch } from '../../src/store';
 import { showToast } from '../../src/store/toastSlice';
-import { useCreateHawlatMutation } from '../../src/store/hawlatApi';
 import {
   useCreateExpenseMutation,
   useCreateIncomeMutation,
@@ -42,7 +40,7 @@ import {
   useGetWalletsQuery,
 } from '../../src/store/ledgerApi';
 
-type EntryMode = 'expense' | 'income' | 'transfer' | 'hawlat';
+type EntryMode = 'expense' | 'income' | 'transfer';
 
 function mapWalletTypeToProvider(type: WalletType): ChargeProvider | null {
   if (type === 'BKASH') return 'BKASH';
@@ -58,13 +56,9 @@ export default function QuickAddModal(): JSX.Element {
   const { colors } = useAppTheme();
   const params = useLocalSearchParams<{ mode?: string; walletId?: string }>();
   const initialMode: EntryMode =
-    params.mode === 'income' || params.mode === 'transfer' || params.mode === 'hawlat'
-      ? params.mode
-      : 'expense';
+    params.mode === 'income' || params.mode === 'transfer' ? params.mode : 'expense';
 
   const [mode, setMode] = useState<EntryMode>(initialMode);
-  const [hawlatDirection, setHawlatDirection] = useState<HawlatDirection>('BORROWED');
-  const [personName, setPersonName] = useState('');
   const [amountText, setAmountText] = useState('');
   const [description, setDescription] = useState('');
   const [selectedWalletId, setSelectedWalletId] = useState(params.walletId ?? '');
@@ -87,7 +81,6 @@ export default function QuickAddModal(): JSX.Element {
   const [createExpense, { isLoading: isSavingExpense }] = useCreateExpenseMutation();
   const [createIncome, { isLoading: isSavingIncome }] = useCreateIncomeMutation();
   const [createTransfer, { isLoading: isSavingTransfer }] = useCreateTransferMutation();
-  const [createHawlat, { isLoading: isSavingHawlat }] = useCreateHawlatMutation();
 
   const wallets = walletsRes?.data.wallets ?? [];
   const categories = (categoriesRes?.data.categories ?? []).filter((c) => !c.isSystem);
@@ -171,9 +164,8 @@ export default function QuickAddModal(): JSX.Element {
     if (!amountPaisa || amountPaisa <= 0) return 0;
     if (mode === 'expense') return amountPaisa;
     if (mode === 'transfer') return amountPaisa + (chargePreview?.chargePaisa ?? 0);
-    if (mode === 'hawlat' && hawlatDirection === 'LENT') return amountPaisa;
     return 0;
-  }, [mode, hawlatDirection, amountPaisa, chargePreview]);
+  }, [mode, amountPaisa, chargePreview]);
 
   const isInsufficientBalance = Boolean(
     fromWallet && requiredPaisa > 0 && fromWallet.balancePaisa < requiredPaisa
@@ -276,31 +268,6 @@ export default function QuickAddModal(): JSX.Element {
           );
         });
         return;
-      } else if (mode === 'hawlat') {
-        if (!personName.trim()) {
-          const msg = 'Enter the person name (e.g. Tanvir)';
-          setError(msg);
-          dispatch(showToast({ variant: 'error', message: msg }));
-          return;
-        }
-        await createHawlat({
-          direction: hawlatDirection,
-          personName: personName.trim(),
-          amountPaisa,
-          walletId: selectedWalletId,
-          note: description.trim(),
-        }).unwrap();
-        dispatch(
-          showToast({
-            variant: 'success',
-            message:
-              hawlatDirection === 'BORROWED'
-                ? `Borrowed ${formatBdtFromPaisa(amountPaisa)} from ${personName.trim()}`
-                : `Lent ${formatBdtFromPaisa(amountPaisa)} to ${personName.trim()}`,
-          })
-        );
-        router.back();
-        return;
       } else {
         if (!toWalletId || toWalletId === selectedWalletId) {
           const msg = 'Choose a different destination wallet';
@@ -336,7 +303,7 @@ export default function QuickAddModal(): JSX.Element {
     }
   }
 
-  const isBusy = isSavingExpense || isSavingIncome || isSavingTransfer || isSavingHawlat;
+  const isBusy = isSavingExpense || isSavingIncome || isSavingTransfer;
 
   return (
     <SafeAreaView className="flex-1 bg-surface-muted dark:bg-slate-950">
@@ -356,13 +323,12 @@ export default function QuickAddModal(): JSX.Element {
           </Pressable>
         </View>
 
-        <View className="flex-row gap-1.5 bg-surface px-4 pb-3 pt-2 dark:bg-slate-900">
+        <View className="flex-row gap-2 bg-surface px-4 pb-3 pt-2 dark:bg-slate-900">
           {(
             [
               { key: 'expense', label: 'Expense' },
               { key: 'income', label: 'Receive' },
               { key: 'transfer', label: 'Cash-out' },
-              { key: 'hawlat', label: 'Hawlat' },
             ] as const
           ).map((tab) => (
             <Pressable
@@ -377,7 +343,7 @@ export default function QuickAddModal(): JSX.Element {
               }`}
             >
               <Text
-                className={`text-xs font-semibold ${
+                className={`text-sm font-semibold ${
                   mode === tab.key ? 'text-white' : 'text-ink-secondary dark:text-slate-300'
                 }`}
               >
@@ -438,9 +404,7 @@ export default function QuickAddModal(): JSX.Element {
                 ) : null}
                 <Pressable
                   onPress={() => {
-                    setMode('hawlat');
-                    setHawlatDirection('BORROWED');
-                    setError(null);
+                    router.replace('/(settings)/hawlats');
                   }}
                   accessibilityRole="button"
                   className="rounded-lg border border-brand bg-surface px-3 py-2 dark:bg-slate-900"
@@ -658,78 +622,6 @@ export default function QuickAddModal(): JSX.Element {
             </>
           ) : null}
 
-          {mode === 'hawlat' ? (
-            <View className="mb-4 rounded-2xl border border-surface-border bg-surface p-4 dark:border-slate-800 dark:bg-slate-900">
-              <View className="mb-3 flex-row items-center justify-between">
-                <Text className="text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
-                  Hawlat type
-                </Text>
-                <Pressable
-                  onPress={() => router.replace('/(settings)/hawlats')}
-                  accessibilityRole="button"
-                >
-                  <Text className="text-xs font-semibold text-brand">View & repay all</Text>
-                </Pressable>
-              </View>
-              <View className="mb-3 flex-row gap-2">
-                <Pressable
-                  onPress={() => {
-                    setHawlatDirection('BORROWED');
-                    setError(null);
-                  }}
-                  accessibilityRole="button"
-                  className={`flex-1 items-center rounded-xl border py-2.5 ${
-                    hawlatDirection === 'BORROWED'
-                      ? 'border-brand bg-brand-tint dark:bg-emerald-950'
-                      : 'border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
-                  }`}
-                >
-                  <Text
-                    className={`text-sm font-semibold ${
-                      hawlatDirection === 'BORROWED'
-                        ? 'text-brand-dark dark:text-emerald-300'
-                        : 'text-ink-secondary dark:text-slate-300'
-                    }`}
-                  >
-                    Borrowed (Dhar nisi)
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setHawlatDirection('LENT');
-                    setError(null);
-                  }}
-                  accessibilityRole="button"
-                  className={`flex-1 items-center rounded-xl border py-2.5 ${
-                    hawlatDirection === 'LENT'
-                      ? 'border-brand bg-brand-tint dark:bg-emerald-950'
-                      : 'border-surface-border bg-surface-muted dark:border-slate-700 dark:bg-slate-800'
-                  }`}
-                >
-                  <Text
-                    className={`text-sm font-semibold ${
-                      hawlatDirection === 'LENT'
-                        ? 'text-brand-dark dark:text-emerald-300'
-                        : 'text-ink-secondary dark:text-slate-300'
-                    }`}
-                  >
-                    Lent (Dhar disi)
-                  </Text>
-                </Pressable>
-              </View>
-              <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
-                {hawlatDirection === 'BORROWED' ? 'Borrowed from' : 'Lent to'}
-              </Text>
-              <TextInput
-                value={personName}
-                onChangeText={setPersonName}
-                placeholder="e.g. Tanvir"
-                placeholderTextColor="#64748B"
-                className="h-11 rounded-xl border border-surface-border bg-surface-muted px-3.5 text-base text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </View>
-          ) : null}
-
           {mode === 'expense' ? (
             <View className="mb-4">
               <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
@@ -828,11 +720,7 @@ export default function QuickAddModal(): JSX.Element {
                   ? 'Save expense'
                   : mode === 'income'
                     ? 'Save received'
-                    : mode === 'hawlat'
-                      ? hawlatDirection === 'BORROWED'
-                        ? 'Add borrowed money'
-                        : 'Record money lent'
-                      : 'Confirm transfer'
+                    : 'Confirm transfer'
               }
               isLoading={isBusy}
               disabled={isInsufficientBalance}
